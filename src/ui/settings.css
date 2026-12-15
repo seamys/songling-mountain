@@ -455,3 +455,17 @@
     margin: 0 auto;
   }
 }
+
+.tune-options:is([data-tune='level'], [data-tune='pad']) > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tune-options[data-tune='level'] > div {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tune-options[data-tune='level'] button:last-child {
+  grid-area: 1/4/3/5;
+}
+.tune-options[data-tune='pad'] {
+  margin-top: 5px;
+}

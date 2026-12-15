@@ -1,3 +1,4 @@
+import { clearedForWorks } from './yard-plan.js';
 import { stream } from '../core/generation.js';
 import * as T from 'three';
 import { url } from '../core/resources.js';
@@ -42,6 +43,7 @@ export function shelter(root, height, avoid, images) {
         idx = position.length / 3;
       const lean = R(-0.063, 0.063),
         s = 0.85 + rand() * 0.35;
+      if (clearedForWorks(x, z, w * 0.55)) return;
       for (let i = 0; i < 4; i++) {
         let u = i % 2 ? u1 : u0,
           t = i < 2 ? 0 : 1;

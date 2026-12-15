@@ -3,6 +3,18 @@ import { sunlight, clamp } from '../world/land.js';
 const v = (...p) => new T.Vector3(...p),
   dome = v(132, 417, -2150),
   village = v(-1250, -108, -970);
+const zones = {
+  room: [v(0, 1, 1), 11],
+  interior: [v(-12, 1, 2), 19],
+  home: [v(-11, 1, 1), 42],
+  dome: [v(132, 424, -2150), 112],
+  village: [village, 195],
+  regatta: [v(-752, -146, -675), 198],
+  harbor: [v(-388, -147, -626), 128],
+  viaduct: [v(-1020, -129, -643), 314],
+  mill: [v(845, 174, 122), 134],
+  land: [v(), 195]
+};
 export function lighting(scene, house, renderer) {
   let shadowKey = '';
   const sun = new T.DirectionalLight(0xffe4b9, 4.63);
@@ -95,24 +107,19 @@ export function lighting(scene, house, renderer) {
             ? 'home'
             : p.distanceTo(dome) < 520
               ? 'dome'
-              : p.distanceTo(village) < 480
-                ? 'village'
-                : 'land';
+              : p.distanceTo(zones.mill[0]) < 345
+                ? 'mill'
+                : p.distanceTo(zones.harbor[0]) < 310
+                  ? 'harbor'
+                  : Math.abs(p.x + 1020) < 100 && Math.abs(p.z + 643) < 365 && p.y < 180
+                    ? 'viaduct'
+                    : p.distanceTo(zones.regatta[0]) < 256
+                      ? 'regatta'
+                      : p.distanceTo(village) < 480
+                        ? 'village'
+                        : 'land';
     if (shadowKey !== tag + hasStudio) {
-      const t =
-        tag === 'room'
-          ? v(0, 1, 1)
-          : tag === 'interior'
-            ? v(-12, 1, 2)
-            : tag === 'home'
-              ? v(-11, 1, 1)
-              : tag === 'dome'
-                ? v(132, 424, -2150)
-                : tag === 'village'
-                  ? v(-1250, -108, -970)
-                  : v();
-      let r =
-        tag === 'room' ? 11 : tag === 'interior' ? 19 : tag === 'home' ? 42 : tag === 'dome' ? 112 : 195;
+      const [t, r] = zones[tag] ?? zones.land;
       sun.target.position.copy(t);
       sun.position.copy(t).addScaledVector(sunlight, r * 2.6);
       Object.assign(sun.shadow.camera, { left: -r, right: r, bottom: -r, top: r, far: r * 6, near: 1 });

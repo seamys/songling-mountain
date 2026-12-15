@@ -1,3 +1,4 @@
+import { surfaceSampler } from './surface.js';
 import { stream } from '../core/generation.js';
 import * as T from 'three';
 import { stratum } from './rock.js';
@@ -39,23 +40,7 @@ export function terrain(scene, assets, geo) {
 export function routes(scene, geo) {
   const mat = new T.MeshLambertMaterial({ color: 0x92806a, side: T.DoubleSide }),
     mac = new T.MeshLambertMaterial({ color: 0x655d50, side: T.DoubleSide });
-  const pos = geo.attributes.position,
-    n = Math.sqrt(pos.count);
-  const axis = Array.from({ length: n }, (_, i) => pos.getX(n * ((n - 1) / 2) + i));
-  function sample(x, z) {
-    let i = 0,
-      j = 0;
-    for (let f = 1024; f >= 1; f >>= 1) {
-      if (axis[i + f] < x) i += f;
-      if (axis[j + f] < z) j += f;
-    }
-    let k = j * n + i,
-      s = (x - axis[i]) / (axis[i + 1] - axis[i]),
-      t = (z - axis[j]) / (axis[j + 1] - axis[j]);
-    return s + t < 1
-      ? pos.getY(k) * (1 - s - t) + pos.getY(k + 1) * s + pos.getY(k + n) * t
-      : pos.getY(k + n + 1) * (s + t - 1) + pos.getY(k + 1) * (1 - t) + pos.getY(k + n) * (1 - s);
-  }
+  const sample = surfaceSampler(geo.attributes.position);
   const pts = road.getSpacedPoints(3700);
   // Reuse the tessellated road surface for wheel and foot contact, including banking.
   const cells = new Map(),

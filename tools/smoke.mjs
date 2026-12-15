@@ -166,15 +166,18 @@ async function exercise(offline) {
       assert.equal(await page.textContent('#flight-time'), pausedAt);
       assert.equal(await page.textContent('#lap'), '1/10');
       console.log(name, 'video link, checkpoint and in-flight settings pause OK');
-      for (const [level, count] of [
-        [2, 12],
-        [3, 15]
+      for (const [level, count, view] of [
+        [2, 12, 'treetops'],
+        [3, 15, 'dome'],
+        [4, 16, 'harbor'],
+        [5, 18, 'bridge'],
+        [6, 19, 'sawmill']
       ]) {
         await press(String(level));
         await wait('#lap', '0/' + count);
         await press('Space');
         await wait('#flight-time', '00:01');
-        await snap(level === 2 ? 'treetops' : 'dome');
+        await snap(view);
         await press('Space');
       }
       await press('0');

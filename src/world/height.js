@@ -1,3 +1,4 @@
+import { millX, millY, millZ, millClearance } from './yard-plan.js';
 import { stream } from '../core/generation.js';
 import * as T from 'three';
 
@@ -212,6 +213,10 @@ export function height(x, z) {
     const qz = bell((z + 2054) / 317);
     const ascending = bell((x - 410) / 312);
     h += qz * smooth(61, 258, q) * (48 * ascending - 40 * bell((x + 307) / 281));
+  }
+  if (abs(x - millX) < 166 && abs(z - millZ) < 127) {
+    const blend = smooth(12, 57, millClearance(x, z) + 5 * noise(x / 37, z / 31));
+    h = mix(millY, h, blend);
   }
   if (r < 220) {
     const w = max(-28 - x, x - 5, -z - 7, z - 15, 0);

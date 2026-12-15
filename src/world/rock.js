@@ -22,12 +22,21 @@ export function stratum(mat, detail, assets) {
    float crags=texture2D(granule,mat2(.177,-.159,.12,.157)*st).b;
    vec2 lay=vec2(P.x+.21*P.z,P.y-.71*P.z+.12*P.x);
    if(N.y>.67)lay=P.xz+vec2(P.y*.18,P.y*.08);
-   vec3 grit=texture2D(stoneTex,lay*.276).rgb;
-   vec3 rough=texture2D(stoneTex,lay*.0217).rgb;
-   if(length(P.xz)<92.){
-     vec3 w=pow(abs(N),vec3(3.));w/=dot(w,vec3(1.));
-     grit=texture2D(stoneTex,P.xz*.33).rgb*w.y+texture2D(stoneTex,P.xy*.33).rgb*w.z+texture2D(stoneTex,P.zy*.33).rgb*w.x;
-     rough=texture2D(stoneTex,P.xz*.054).rgb*w.y+texture2D(stoneTex,P.xy*.054).rgb*w.z+texture2D(stoneTex,P.zy*.054).rgb*w.x;
+   // Follow the pilot with seamless triplanar detail. Keep the cheaper
+   // two samples on distant mountains and preserve the villa foreground.
+   float eyeRange=distance(P,cameraPosition);
+   float closeWeight=1.-smoothstep(88.,192.,min(eyeRange,length(P.xz)));
+   vec3 grit=vec3(0.),rough=vec3(0.);
+   if(closeWeight<1.){
+     grit=texture2D(stoneTex,lay*.276).rgb;
+     rough=texture2D(stoneTex,lay*.0217).rgb;
+   }
+   if(closeWeight>0.){
+     vec3 w=abs(N*N*N);w/=dot(w,vec3(1.));
+     vec3 fine=texture2D(stoneTex,P.xz*.33).rgb*w.y+texture2D(stoneTex,P.xy*.33).rgb*w.z+texture2D(stoneTex,P.zy*.33).rgb*w.x;
+     vec3 broad=texture2D(stoneTex,P.xz*.054).rgb*w.y+texture2D(stoneTex,P.xy*.054).rgb*w.z+texture2D(stoneTex,P.zy*.054).rgb*w.x;
+     grit=mix(grit,fine,closeWeight);
+     rough=mix(rough,broad,closeWeight);
    }
    vec2 cell=texture2D(granule,st*.047).gb;
    float talus=smoothstep(.04,.35,1.-N.y+.3*(crags-.46));
@@ -84,6 +93,16 @@ export function stratum(mat, detail, assets) {
    outgoingLight=mix(outgoingLight,pine,green*bedWeight*(1.-smoothstep(618.,1221.,P.y))*(1.-.82*talus)*.754);
    float facing=clamp(dot(N,normalize(vec3(.68,.34,-.52))),.0,1.);
    outgoingLight*=mix(1.,.57+1.13*facing,bedWeight);
+   // Oblique joints follow the same bedding dip as the exposed 3D faces.
+   // Derivative filtering removes thin cracks before they start to shimmer.
+   float layer=P.y*.34+.086*P.x-.065*P.z+.62*rough.g+.094*grit.g;
+   float edgeWidth=min(.42,fwidth(layer));
+   float joint=1.-smoothstep(.005,.042+edgeWidth,abs(fract(layer+.22*sin(layer*2.23))-.5));
+   float crack=joint*(1.-smoothstep(.02,.24,edgeWidth))*talus*dryRock*smoothstep(.04,.27,rough.g);
+   float tuft=smoothstep(.12,.74, .51*f.g+.23*g+.39*h-.09);
+   vec3 turf=mix(vec3(.81,.86,.69),vec3(1.065,1.13,.91),tuft);
+   vec3 mineral=vec3(.94,.97,.99)*(.86+.76*gritVal+.17*roughVal-.41*crack);
+   outgoingLight*=mix(vec3(1.),mix(turf,mineral,talus),closeWeight*bedWeight);
    float snow=smoothstep(962.,1450.,P.y+137.*cell.g-162.*talus);
    outgoingLight=mix(outgoingLight,vec3(.595,.63,.72)*(.59+.869*facing),snow*smoothstep(.1,.61,cell.x+value-.37));
    weather=mix(weather,vec3(dot(weather,vec3(.3,.5,.2))),.136);

@@ -17,7 +17,10 @@ export const seeds = Object.freeze({
   roadside: 871220,
   settlement: 713905,
   shoreline: 593841,
-  undergrowth: 197815
+  undergrowth: 197815,
+  sawmill: 416676,
+  canopy: 384722,
+  regatta: 531866
 });
 export function rng(i) {
   return () => (i = (Math.imul(i, 1664525) + 1013904223) >>> 0) / 4294967296;

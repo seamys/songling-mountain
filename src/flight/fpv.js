@@ -30,8 +30,8 @@ function persist(key, value) {
     return false;
   }
 }
-export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, car, leave }) {
-  const model = quad(sample, nearTrees, car),
+export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, car, solidAt, leave }) {
+  const model = quad(sample, nearTrees, car, solidAt),
     radio = createRadio(),
     course = createCourse(scene);
   const race = new Race({ model, course, stored, persist });
@@ -487,7 +487,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
       else if (k === 'j') setup();
       else if (k === 'p') openSettings();
       else if (k === 'k') openBindings();
-      else if (!race.flying && /^[0-3]$/.test(k)) select(+k - 1);
+      else if (!race.flying && /^[0-9]$/.test(k) && +k <= courses.length) select(+k - 1);
     }
     if (race.flying) keys.add(k);
   }
@@ -528,6 +528,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
       return active ? video : null;
     },
     enter,
+    select,
     frame,
     setup,
     openSettings,

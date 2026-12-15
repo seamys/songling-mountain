@@ -1,3 +1,10 @@
+import { regatta } from './world/regatta.js';
+import { courses } from './flight/gates.js';
+import { canopy } from './world/canopy.js';
+import { sawmill } from './world/sawmill.js';
+import { harbor } from './world/harbor.js';
+import { viaduct } from './world/viaduct.js';
+import { outcrops } from './world/outcrops.js';
 import { undergrowth } from './world/undergrowth.js';
 import { shoreline } from './world/shore.js';
 import { roadside } from './world/roadside.js';
@@ -51,6 +58,14 @@ export async function start(stage) {
   performance.mark('terrain-ready');
   const updateFern = undergrowth(scene, sample);
   const shore = shoreline(scene, sample, assets);
+  const landmarks = [
+    regatta(scene, courses[0].points),
+    canopy(scene, forest, sample, assets),
+    sawmill(scene, sample, assets),
+    harbor(scene, sample, assets),
+    viaduct(scene, sample),
+    outcrops(scene, sample, assets)
+  ];
   const barriers = [];
   const updateRoad = roadside(scene, sample, barriers);
   const lakePass = reflectLake(renderer, scene, camera, waterY);
@@ -100,7 +115,10 @@ export async function start(stage) {
     ['藏书室', [-22.78, 2.04, -0.99], [-23.13, 1.37, -1.93], 38, 1],
     ['山路', [-16.58, 1.27, 24.42], [-36.31, 0.29, 24.32], 54, 1],
     ['村口', [-1380.54, -106.96, -911.84], [-1366, -107.7, -918], 53, 1],
-    ['湖岸', shore.view, shore.aim, 56, 1]
+    ['湖岸', shore.view, shore.aim, 56, 1],
+    ['东湾', [-494, -143, -648], [-445, -147, -623], 54],
+    ['旧桥', [-962, -137, -549], [-1020, -123, -494], 55],
+    ['木场', [746, 209, 166], [845, 173, 124], 51]
   ];
   const studio = createStudio({ scene, house, assets, request, status: state });
   const target = v(),
@@ -160,6 +178,7 @@ export async function start(stage) {
     updateRoad(p);
     updateFern(p);
     shore.update(p);
+    for (const district of landmarks) district.update(p);
     studio.update(p, inside, game?.airborne, game?.active ? game.player : null);
     const showVilla = p.length() < 2600;
     house.visible = showVilla;
@@ -492,6 +511,10 @@ export async function start(stage) {
     sample,
     forest,
     barriers,
+    solidAt(x, y, z) {
+      for (const district of landmarks) if (district.solid(x, y, z)) return true;
+      return false;
+    },
     repaint: draw,
     redrawShadow: () => (renderer.shadowMap.needsUpdate = true),
     reframe: () => {

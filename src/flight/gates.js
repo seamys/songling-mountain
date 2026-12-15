@@ -1,3 +1,6 @@
+import { harborCourse } from '../world/harbor.js';
+import { viaductCourse } from '../world/viaduct.js';
+import { millCourse } from '../world/yard-plan.js';
 import * as T from 'three';
 
 // World metres. Each spawn looks along its first leg, using the quad's -Z forward.
@@ -65,7 +68,10 @@ export const courses = [
       [-70, 314, -1905],
       [-84, 292, -1878]
     ]
-  }
+  },
+  harborCourse,
+  viaductCourse,
+  millCourse
 ];
 
 const V = (...xyz) => new T.Vector3(...xyz),

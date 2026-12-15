@@ -314,3 +314,63 @@ body.airborne.pal #view {
     font-size: 12px;
   }
 }
+
+#flight .race-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+#flight .race-row [data-race='-1'] {
+  grid-area: 1/4/3/5;
+  align-self: stretch;
+  border-left: 1px solid #d3fff02b;
+}
+#flight .race-row button {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+#flight .pad-row {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  #flight .race-row {
+    gap: 3px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #flight .race-row [data-race='-1'] {
+    grid-area: 3/1/4/-1;
+  }
+  #flight .race-row button {
+    padding: 5px 2px;
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+  #flight .race-row b {
+    margin-right: 3px;
+    font-size: 10px;
+  }
+  #flight .standby {
+    width: 96vw;
+    padding: 7px;
+  }
+  #flight .pad-row button {
+    padding: 4px 6px;
+  }
+  #flight .track-line {
+    padding: 0 4px;
+    gap: 4px;
+  }
+  #flight #f-help {
+    display: none;
+  }
+}
+@media (max-height: 505px) {
+  #flight .race-row button {
+    padding: 3px 6px;
+  }
+  #flight .race-row {
+    gap: 2px;
+  }
+  #flight .standby {
+    gap: 4px;
+  }
+}

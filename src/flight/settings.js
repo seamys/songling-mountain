@@ -1,4 +1,6 @@
 import { defaults, normalizeProfile, packVoltage, sizes, counts } from './profile.js';
+import { courses } from './gates.js';
+import { pads } from './quad.js';
 import { TuneNav } from './tune-nav.js';
 import { aircraft } from './aircraft.js';
 
@@ -7,8 +9,8 @@ const options = {
   size: sizes,
   cells: counts,
   pal: [false, true],
-  level: [0, 1, 2, -1],
-  pad: [0, 1, 2]
+  level: [...courses.keys(), -1],
+  pad: [...pads.keys()]
 };
 const choices = (key, label, names) => `
 <div class="tune-options" data-tune="${key}" role="group" aria-label="${label}">
@@ -118,8 +120,12 @@ export function createSettings({ preview, finish }) {
     <div class="tune-section">
      <h3>画面与航线 <small>选择起飞点将切换至自由飞行</small></h3>
      ${choices('pal', '画幅', ['宽屏', '4:3'])}
-     ${choices('level', '关卡', ['镜湖', '山居', '北岭', '自由'])}
-     ${choices('pad', '起飞点', ['山居', '镜湖', '山巅'])}
+     ${choices('level', '关卡', [...courses.map((c) => c.name.split(' · ')[0]), '自由'])}
+     ${choices(
+       'pad',
+       '起飞点',
+       pads.map(([name]) => name)
+     )}
     </div>
    </div>
    <div class="tune-foot">

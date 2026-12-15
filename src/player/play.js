@@ -32,6 +32,7 @@ export function play({
   sample,
   forest,
   barriers,
+  solidAt,
   repaint,
   reframe,
   redrawShadow,
@@ -46,7 +47,7 @@ export function play({
     car = vehicle.root;
   scene.add(human, car);
   const eyes = sight(camera, actor, car);
-  const collision = createCollision({ sample, forest, doors, barriers });
+  const collision = createCollision({ sample, forest, doors, barriers, solidAt });
   const { ground, obstacle, nearTrees, blockedAt } = collision;
   const contacts = createContacts(scene, actor, ground);
   const driving = createDriving(vehicle, contacts.tires, sample, collision);
@@ -129,6 +130,7 @@ export function play({
     audio,
     sample,
     nearTrees,
+    solidAt,
     car,
     leave: () => {
       clear();
@@ -759,10 +761,12 @@ export function play({
   if (!manualTick) {
     requestAnimationFrame(loop);
     const entry = globalThis.location?.hash;
-    if (['#fpv', '#radio', '#setup', '#bindings'].includes(entry))
+    const courseEntry = /^#fpv-([1-9])$/.exec(entry);
+    if (courseEntry || ['#fpv', '#radio', '#setup', '#bindings'].includes(entry))
       requestAnimationFrame(() => {
         fly();
-        if (entry === '#radio') flight.setup();
+        if (courseEntry) flight.select(Number(courseEntry[1]) - 1);
+        else if (entry === '#radio') flight.setup();
         else if (entry === '#setup') flight.openSettings();
         else if (entry === '#bindings') flight.openBindings();
       });

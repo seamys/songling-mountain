@@ -8,13 +8,13 @@ Use the same computer, browser version, and power mode for all runs.
 2. Run `npm run bench` three times, one run at a time. Save the raw results from each run.
 3. To measure a previous offline build with the same script, place it at `artifacts/baseline.html` and run `npm run bench -- ./artifacts/baseline.html`. Git excludes the original single-file build.
 
-The script opens headless Chromium at 1280 × 720, waits 4.2 seconds after the game becomes playable, then samples the living room and Mirror Lake for 4.3 seconds each.
+The script opens headless Chromium at 1280 × 720, waits 4.2 seconds after the game becomes playable, then samples the living room and Mirror Lake for 4.3 seconds each. Run `npm run bench -- --courses` to include East Bay, the railway bridge and the sawmill. The benchmark masks attached gamepads to keep the camera position repeatable.
 
 **Startup time** runs from the start of navigation to the first browser animation callback after the game enters play mode. **Frame intervals** come from consecutive `requestAnimationFrame` timestamps. They measure browser callback timing. GPU render time and frame rates on slower devices or over a network can differ. Lower values are better for both metrics. P95 means that 95% of sampled intervals fall at or below the reported value.
 
 ## Build size and loading
 
-| Metric | Baseline | Current build |
+| Metric | Baseline | Earlier optimized build |
 | --- | ---: | ---: |
 | Single-file offline build | 92,426,416 B | 50,337,374 B |
 | Initial web assets | No separate web build | 8,678,170 B |
@@ -41,20 +41,24 @@ The forest column covers the original nearby forest batches in the main camera p
 - **FPV rendering.** The analog video modes cap the 3D camera buffer at approximately 520,000 pixels. Clear mode retains the original render resolution. The on-screen display updates at up to 50 Hz. Flight controls update independently.
 - **Visual checks.** Run `node tools/views.mjs current` to save local screenshots from fixed camera positions. Inspect them for floating objects, shoreline artifacts, incorrect reflections, and abrupt changes in tree detail alongside each performance comparison.
 
-## Three full runs on one machine
+## FPV course expansion
+
+Harbor, bridge and sawmill geometry is batched by detail level. Collision checks use spatial indices independently of the visibility of decorative parts. Nearby trees use a bounded instance pool. Road placement samples the rendered terrain triangles, including the displaced vertices. The regression tests check gate clearance, collision volumes and geometry budgets.
+
+## Historical measurements before the FPV expansion
 
 These measurements used the local single-file builds on Windows with Chrome at 1280 × 720. Each run started a separate browser process. Each cell lists the three samples in chronological order, in milliseconds.
 
 | Build | Startup | Living room P95 | Mirror Lake P95 |
 | --- | --- | --- | --- |
 | Baseline | 9589 / 4745 / 4759 | 4.9 / 8.4 / 8.4 | 6.2 / 8.3 / 4.4 |
-| Current | 7633 / 7548 / 7499 | 4.3 / 4.3 / 4.3 | 4.3 / 4.4 / 4.4 |
+| Earlier optimized build | 7633 / 7548 / 7499 | 4.3 / 4.3 / 4.3 | 4.3 / 4.4 / 4.4 |
 
-The two sets of full runs took place at different times. The machine's refresh rate limited both builds to a median interval of about 4.2 ms in both scenes. The current build had shorter P95 frame intervals and a longer median startup time in this test. Terrain computation and first-frame shader initialization varied substantially between sessions, so file size alone is a poor predictor of startup time.
+The two sets of full runs took place at different times. The machine's refresh rate limited both builds to a median interval of about 4.2 ms in both scenes. The earlier optimized build had shorter P95 frame intervals and a longer median startup time in this test. Terrain computation and first-frame shader initialization varied substantially between sessions, so file size alone is a poor predictor of startup time.
 
 ## Interleaved startup measurements
 
-To reduce the effect of changes in system load, the follow-up test alternated between the same two offline files in the same browser at the same resolution. Each of the three rounds ran the baseline first and the current build second, with a fresh browser process for each measurement.
+To reduce the effect of changes in system load, the follow-up test alternated between the same two offline files in the same browser at the same resolution. Each of the three rounds ran the baseline first and the earlier optimized build second, with a fresh browser process for each measurement.
 
 Run both commands in this order for each round.
 
@@ -66,6 +70,6 @@ npm run bench -- --startup
 | Build | Round 1 | Round 2 | Round 3 | Median |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline | 8,513 ms | 8,489 ms | 8,097 ms | 8,489 ms |
-| Current | 7,579 ms | 7,422 ms | 7,551 ms | 7,551 ms |
+| Earlier optimized build | 7,579 ms | 7,422 ms | 7,551 ms | 7,551 ms |
 
 Median startup time fell by **938 ms**, or about **11%**, across these interleaved runs. This result reflects the combined effects of changes to scene detail, loading, models, terrain, and rendering. It applies to this machine during one test session. Performance may vary on other devices and networks.

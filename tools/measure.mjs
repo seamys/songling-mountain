@@ -11,6 +11,7 @@ async function run() {
       console.error(m.text().slice(0, 160));
   });
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
     window.framesBench = [];
     let last;
     const loop = (t) => {
@@ -65,6 +66,16 @@ async function run() {
   await page.keyboard.press('Space');
   await page.waitForTimeout(3900);
   await measure('lake');
+  if (process.argv.includes('--courses')) {
+    for (const n of ['4', '5', '6']) {
+      await page.keyboard.press('r');
+      await page.keyboard.press(n);
+      await page.keyboard.press('Space');
+      await page.waitForSelector('body.airborne #flight.running');
+      await page.waitForTimeout(3500);
+      await measure('course ' + n);
+    }
+  }
   assert.deepEqual(errors, []);
 }
 try {

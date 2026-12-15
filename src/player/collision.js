@@ -70,7 +70,7 @@ export function wallAt(x, z, r) {
   return hitsAny(wallsAt(x, z), x, z, r);
 }
 
-export function createCollision({ sample, forest, doors, barriers = [] }) {
+export function createCollision({ sample, forest, doors, solidAt, barriers = [] }) {
   const nearTrees = indexTrees(forest, barriers);
   const doorsAt = indexHouse(doors, true);
   const ground = (x, z) => floorLevel(x, z, sample);
@@ -90,6 +90,17 @@ export function createCollision({ sample, forest, doors, barriers = [] }) {
       return true;
     if (x > -33 && x < 8 && z > -10 && z < 17) {
       if (blockedAt(x, z, r, r, 0.94) || hitsAny(furnitureAt(x, z), x, z, r)) return true;
+    }
+    if (solidAt && x * x + z * z > 115 * 115) {
+      // Landmark colliders already include a drone-sized margin. Probe the
+      // footprint for larger vehicles as well as the center of the body.
+      const y = sample(x, z) + 0.75;
+      if (solidAt(x, y, z)) return true;
+      if (
+        r > 0.25 &&
+        (solidAt(x + r, y, z) || solidAt(x - r, y, z) || solidAt(x, y, z + r) || solidAt(x, y, z - r))
+      )
+        return true;
     }
     return hitsAny(nearTrees(x, z), x, z, r);
   }

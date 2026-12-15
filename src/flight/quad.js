@@ -2,6 +2,9 @@
 // Local forward is -Z. Simulation substeps keep rate control stable at low fps.
 import * as T from 'three';
 import { clamp, basin, waterY } from '../world/land.js';
+import { harborPad } from '../world/harbor.js';
+import { viaductPad } from '../world/viaduct.js';
+import { millPad } from '../world/yard-plan.js';
 import { findAircraft } from './aircraft.js';
 import { defaults, normalizeProfile } from './profile.js';
 const { PI, abs, atan2, max, hypot, exp } = Math;
@@ -11,9 +14,12 @@ const rad = PI / 180,
 export const pads = [
   ['山居', -6.2, 20.8, 0.269, 1.74],
   ['镜湖', -762, -495, -0.221, 5.2],
-  ['山巅', 88, -2082, -0.33, 22]
+  ['山巅', 88, -2082, -0.33, 22],
+  harborPad,
+  viaductPad,
+  millPad
 ];
-export function quad(sample, nearTrees, car) {
+export function quad(sample, nearTrees, car, solidAt) {
   const p = V(),
     v = V(),
     q = new T.Quaternion(),
@@ -55,6 +61,7 @@ export function quad(sample, nearTrees, car) {
   configure(defaults);
   // Coarse exterior volumes include roof slopes. Use the same trunk grid as the pedestrian.
   function solid(x, y, z) {
+    if (solidAt?.(x, y, z)) return true;
     if (abs(x - 132) < 26 && abs(z + 2150) < 26 && hypot(x - 132, z + 2150, max(0, y - 434.2)) < 25.35)
       return true;
     if (x > -26.95 && x < 2.86 && z > -3.61 && z < 12.61 && y < 7.4) {

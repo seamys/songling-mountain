@@ -36,7 +36,7 @@ Select **工作室** (Studio) at the bottom of the screen. Once the room loads, 
 
 ### Photo mode
 
-Select **取景** (Photo mode) and choose a viewpoint along the bottom. Scroll horizontally for more views, including the library, mountain road, village entrance and lakeshore.
+Select **取景** (Photo mode) and choose a viewpoint along the bottom. Scroll to the end of the list for **东湾** (East Bay), **旧桥** (Old Bridge) and **木场** (Sawmill).
 
 Drag to rotate, right-drag to pan and scroll to zoom. Move with `W A S D`, descend with `Q` and rise with `E`. Press `M` to open the valley map and click a location to jump there. Select **返回游戏** (Return to game) to resume.
 
@@ -46,14 +46,17 @@ Close the floor plan and press `G`. For your first flight, press `1` to select M
 
 ### Courses
 
-Choose a course while standing by or paused. Switching courses resets the current run.
+Open a course link below to go straight to the start, or press `1` through `6` while on standby or paused. Switching courses resets the current run.
 
 | Key | Course | Route |
 | --- | --- | --- |
-| `1` | 镜湖 · 水上巡航 (Mirror Lake) | 10 gates. Hold altitude through gentle turns over water. |
-| `2` | 山居 · 林冠环线 (Canopy Circuit) | 12 gates. Clear the roof, climb above the trees and return over the terrace. |
-| `3` | 北岭 · 穹顶速降 (North Ridge Dive) | 15 gates. Round the west side of the observatory and dive along the ridge. |
-| `0` | 自由飞行 (Free flight) | Launch from 山居 (Villa), 镜湖 (Mirror Lake) or 山巅 (Summit). Explore without gates. |
+| `1` | [镜湖 · 水上巡航](https://seamys.github.io/songling-play/#fpv-1) (Mirror Lake) | 10 gates. Hold altitude through gentle turns over water. |
+| `2` | [山居 · 林冠环线](https://seamys.github.io/songling-play/#fpv-2) (Canopy Circuit) | 12 gates. Clear the roof, climb above the trees and return over the terrace. |
+| `3` | [北岭 · 穹顶速降](https://seamys.github.io/songling-play/#fpv-3) (North Ridge Dive) | 15 gates. Round the west side of the observatory and dive along the ridge. |
+| `4` | [东湾 · 船坞穿行](https://seamys.github.io/songling-play/#fpv-4) (East Bay Docks) | 16 gates. Fly through a boat shed, climb over the warehouse roof and skim the water into the second slip. |
+| `5` | [旧桥 · 钢桁穿梭](https://seamys.github.io/songling-play/#fpv-5) (Old Bridge) | 18 gates. Thread the steel trusses, dive below the deck and bank around a pier before climbing back up. |
+| `6` | [南坡 · 锯木场](https://seamys.github.io/songling-play/#fpv-6) (South Slope Sawmill) | 19 gates. Cross the mill floor, clear the kiln roof, descend between the chimneys and fly under the gantry crane. |
+| `0` | 自由飞行 (Free flight) | Explore without gates. Launch from 山居 (Villa), 镜湖 (Mirror Lake), 山巅 (Summit), 东湾 (East Bay), 旧桥 (Old Bridge) or 木场 (Sawmill). |
 
 Fly through the highlighted gates in order, approaching each from the front. If you miss one or cross it backwards, circle around and try again. Hitting a gate frame ends the attempt. The timer excludes the countdown and pauses.
 
@@ -162,6 +165,6 @@ Pull requests run checks only. Manual runs also exercise the game in Chromium. N
 
 The browser stores personal best times, transmitter profiles and some display preferences locally. Clearing site data removes those settings. The offline file and the hosted game keep separate records.
 
-Collision shapes approximate the visible objects. Wooden guardrails account for height. Some scenery, the pier and small indoor props are decorative.
+Collision shapes approximate the visible objects. Watch for dock posts, bridge trusses and mill roofs in flight. Some scenery and small indoor props are decorative.
 
 See [Asset sources and credits](docs/credits.md) for the character, studio, environment textures and third-party libraries. Review the terms for each asset before redistributing or reusing it.

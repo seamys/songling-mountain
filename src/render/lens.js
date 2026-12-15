@@ -379,40 +379,116 @@ export function reflectLake(renderer, scene, camera, elevation) {
     ahead = new T.Vector3(),
     go = { value: 0 },
     material = lake.material;
+  // One small periodic spectrum is shared by both short-wave layers. Store
+  // slopes in RG and elevation in B. Mipmaps filter the chop at grazing angles.
+  const n = 128,
+    field = new Float32Array(n * n),
+    data = new Uint8Array(4 * n * n);
+  const { sin, cos } = Math;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const a = (x * Math.PI * 2) / n,
+        b = (y * Math.PI * 2) / n;
+      const u = a + 0.16 * sin(2 * b + a) + 0.084 * cos(4 * a - 3 * b);
+      field[x + n * y] =
+        sin(7 * u + 2 * b) +
+        0.53 * cos(11 * u - 4 * b) +
+        0.42 * sin(17 * u + 3 * b + sin(7 * b)) +
+        0.19 * cos(27 * u - 9 * b);
+    }
+  const at = (x, y) => field[(x & (n - 1)) + n * (y & (n - 1))];
+  const encode = (x) => Math.round(127.5 + 127.5 * Math.min(1, Math.max(-1, x)));
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const i = 4 * (x + n * y);
+      data[i] = encode(0.45 * (at(x + 1, y) - at(x - 1, y)));
+      data[i + 1] = encode(0.62 * (at(x, y + 1) - at(x, y - 1)));
+      data[i + 2] = encode(at(x, y) * 0.46);
+      data[i + 3] = 255;
+    }
+  const waves = new T.DataTexture(data, n, n);
+  waves.wrapS = waves.wrapT = T.RepeatWrapping;
+  waves.magFilter = T.LinearFilter;
+  waves.minFilter = T.LinearMipmapLinearFilter;
+  waves.generateMipmaps = true;
+  waves.needsUpdate = true;
+  const seconds = { value: 0 };
+  const shared = `varying vec4 Pwater;
+    varying vec2 surf;
+    varying vec2 swell;
+    varying float depthM;
+    uniform float lakeTime;
+  `;
   material.onBeforeCompile = (s) => {
     s.uniforms.valleyImage = { value: frame.texture };
     s.uniforms.mirrorMatrix = { value: X };
     s.uniforms.activeLake = go;
+    s.uniforms.lakeTime = seconds;
+    s.uniforms.waveTile = { value: waves };
     s.vertexShader =
-      'varying vec4 Pwater;varying vec2 surf;attribute float bottom;varying float depthM;uniform mat4 mirrorMatrix;\n' +
+      shared +
+      'attribute float bottom; uniform mat4 mirrorMatrix;\n' +
       s.vertexShader.replace(
         '#include <project_vertex>',
-        `#include <project_vertex>
-      Pwater=mirrorMatrix*modelMatrix*vec4(transformed,1.);surf=position.xz;depthM=bottom;`
+        `
+        surf=position.xz;
+        // Long, low waves travel on two headings. Shoals damp the displacement.
+        vec2 k1=vec2(.148,-.074);
+        vec2 k2=vec2(.062,.191);
+        float a=dot(k1,surf)-lakeTime*.94;
+        float b=dot(k2,surf)-lakeTime*1.29;
+        float damping=.19+.81*smoothstep(.0,6.,bottom);
+        transformed.y=(.089*sin(a)+.047*sin(b))*damping;
+        swell=(.089*cos(a)*k1+.047*cos(b)*k2)*damping;
+        depthM=bottom+transformed.y;
+        Pwater=mirrorMatrix*modelMatrix*vec4(transformed,1.);
+        #include <project_vertex>`
       );
     s.fragmentShader =
-      'varying vec4 Pwater;varying vec2 surf;varying float depthM;uniform sampler2D valleyImage;uniform float activeLake;\n' +
+      shared +
+      'uniform sampler2D valleyImage, waveTile; uniform float activeLake;\n' +
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-      float g=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.4);
-      vec2 coord=vec2(.5)+.5*Pwater.xy/max(.01,Pwater.w);
-      float wave=sin(surf.y*.73+surf.x*.419+sin(.63*surf.x))*cos(surf.x*.172-surf.y*.657+.48*sin(.628*surf.y));
-      float ripple=sin(dot(surf,vec2(2.38,1.38))+.61*sin(surf.x*1.54))*.38
-          +cos(surf.x*4.46-surf.y*5.81+wave*1.9)*.21;
-      float k=(wave*.00178+.00113*sin((surf.y-surf.x)*1.63+wave*3.)+ripple*.0011)*(1.-.76*smoothstep(100.,860.,length(vViewPosition)));
-      vec3 lakeView=texture2D(valleyImage,clamp(coord+vec2(k*.64,k*2.),.004,.996)).rgb;
-      vec3 sky=mix(vec3(.115,.287,.371),lakeView,activeLake);
-      float h=max(0.,depthM+.18*wave+.078*ripple);
-      vec3 bottomTint=mix(vec3(.134,.116,.065),vec3(.033,.167,.132),smoothstep(0.,1.73,h));
-      vec3 depthTint=mix(bottomTint,vec3(.013,.065,.079),smoothstep(.8,8.,h));
-      float edge=1.-smoothstep(0.,.27,h);
-      outgoingLight=mix(depthTint*(.93+.073*wave+.055*ripple),sky*vec3(.84,.97,.99),.137+.725*g);
-      outgoingLight+=vec3(.064,.078,.074)*edge*max(0.,.4+wave+ripple);
-      #include <opaque_fragment>`
+        vec3 eye=normalize(vViewPosition);
+        float rangeM=length(vViewPosition);
+        vec2 wind=mat2(.8,.6,-.6,.8)*surf;
+        vec2 crossWind=mat2(.96,-.28,.28,.96)*surf;
+        vec3 gust=texture2D(waveTile,wind*vec2(.0029,.0013)-vec2(.0031,.0015)*lakeTime).rgb;
+        vec3 chop=texture2D(waveTile,wind*.067-gust.rg*.12-vec2(.075,.009)*lakeTime).rgb*2.-1.;
+        vec3 fine=texture2D(waveTile,crossWind*.273+gust.gb*.25-vec2(.135,.022)*lakeTime).rgb*2.-1.;
+        float nearBank=1.-smoothstep(.5,9.,depthM);
+        float breeze=.47+.82*gust.b+.36*nearBank;
+        vec2 slope=swell+breeze*(mat2(.8,-.6,.6,.8)*chop.rg*.068+mat2(.96,.28,-.28,.96)*fine.rg*.047);
+        vec3 waterN=mat3(viewMatrix)*normalize(vec3(-slope.x,1.,-slope.y));
+        float fresnel=pow(1.-clamp(dot(waterN,eye),0.,1.),3.4);
+        // Project the perturbed ray into the existing reflection, rotating the
+        // ripples with the FPV camera when the quad banks.
+        vec3 reflected=reflect(-eye,waterN);
+        vec3 flatRay=reflect(-eye,viewMatrix[1].xyz);
+        vec2 coord=vec2(.5)+.5*Pwater.xy/max(.01,Pwater.w);
+        float nearView=1.-smoothstep(84.,770.,rangeM);
+        vec2 distortion=(reflected.xy-flatRay.xy)*(.032+.057*nearView);
+        vec3 lakeView=texture2D(valleyImage,clamp(coord+distortion,.004,.996)).rgb;
+        vec3 sky=mix(vec3(.115,.287,.371),lakeView,activeLake);
+        float h=max(0.,depthM+.092*chop.b+.047*fine.b);
+        vec3 bottomTint=mix(vec3(.134,.116,.065),vec3(.033,.167,.132),smoothstep(0.,1.73,h));
+        vec3 depthTint=mix(bottomTint,vec3(.013,.065,.079),smoothstep(.8,8.,h));
+        outgoingLight=mix(depthTint*(.85+.16*gust.b+.08*chop.b),sky*vec3(.84,.97,.99),.137+.71*fresnel);
+        // Isolated, moving crests in the shoals. Avoid a solid shoreline band.
+        float strand=1.-smoothstep(.018,.17,abs(h-.23-.095*chop.b));
+        float foam=strand*smoothstep(.1,.62,fine.b+.49*chop.b+.45*gust.r);
+        outgoingLight+=vec3(.176,.204,.187)*foam*nearView;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 halfSun=normalize(eye+directionalLights[0].direction);
+          float glint=clamp(dot(waterN,halfSun),.0,1.);
+          outgoingLight+=vec3(1.,.89,.72)*(.056*pow(glint,85.)+.96*pow(glint,1400.))*nearView;
+        #endif
+        #include <opaque_fragment>`
       );
   };
   return () => {
+    seconds.value = performance.now() * 0.001;
     const p = camera.position;
     const visible = Math.hypot(p.x + 742, p.z + 675) < 840 && p.y > elevation && p.y < 550;
     go.value = visible ? 1 : 0;

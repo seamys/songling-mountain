@@ -1,3 +1,4 @@
+import { clearedForWorks } from './yard-plan.js';
 import { stream } from '../core/generation.js';
 // Forest succession in metre coordinates. Branches, foliage, needle sprays and
 // moss are generated once at load; all geometry and texture samples stay local.
@@ -152,11 +153,21 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
     timber = bark();
   // Aerial-perspective atlases. Branch whorls form broken edges, crowns of peers
   // drift in height and hue and lower limbs remain partly transparent.
+  const crownPainters = [];
+  root.userData.updateCrowns = () => {
+    const image = assets.conifers.image;
+    if (!image?.width) return;
+    for (const paint of crownPainters) paint(image);
+    crownPainters.length = 0;
+    delete root.userData.updateCrowns;
+  };
   function atlas(cluster) {
     const w = cluster ? 288 : 192,
       h = 384;
-    const { oval, stroke, tex } = paper(4 * w, 2 * h);
+    const { g, oval, stroke, tex } = paper(4 * w, 2 * h);
+    const placements = [];
     function sketch(x, y, H, W, style) {
+      placements.push([x, y, H, W, style]);
       const top = y - H,
         lean = U(-0.05, 0.05) * H,
         low = U(0.55, 0.91),
@@ -197,7 +208,39 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
           );
       } else sketch(x, y, h * 0.897, U(0.28, 0.43) * w, i % 4);
     }
-    return tex();
+    const texture = tex();
+    // Replace the sketch atlas once the locally packaged foliage has decoded.
+    // Preserve planting and random draws even if that asset is unavailable.
+    crownPainters.push((image) => {
+      g.clearRect(0, 0, w * 4, h * 2);
+      g.save();
+      g.filter = 'saturate(0.6) brightness(170%)';
+      for (const [x, y, H, W, style] of placements) {
+        const species = style === 1 && H < 0.72 * h ? 2 : 1;
+        const size = image.width / 3;
+        g.save();
+        g.beginPath();
+        g.rect(Math.floor(x / w) * w + 1, Math.floor(y / h) * h + 1, w - 2, h - 2);
+        g.clip();
+        g.translate(x, y);
+        if ((x + y) % 3 > 1.5) g.scale(-1, 1);
+        g.drawImage(
+          image,
+          species * size + 2,
+          1,
+          size - 4,
+          image.height - 2,
+          -W * 1.09,
+          -H,
+          W * 2.18,
+          H
+        );
+        g.restore();
+      }
+      g.restore();
+      texture.needsUpdate = true;
+    });
+    return texture;
   }
   const treetop = atlas(false),
     pinebelt = atlas(true);
@@ -907,6 +950,8 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
   const detailed = new Set([...specimens.flat(), ...moss]);
   const heavy = [];
   for (const b of all) {
+    // Apply new clearings after planting so earlier seed streams remain intact.
+    if (b.kind === 'far') b.items = b.items.filter(([x, , z, w]) => !clearedForWorks(x, z, w * 0.64));
     if (!b.items.length) continue;
     const far = b.kind === 'far',
       contact = b.kind === 'shadow';
@@ -924,6 +969,7 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
          vec2 lineOfSight=normalize(viewer.xz+vec2(.000001));
          transformed.xz=position.x*vec2(lineOfSight.y,-lineOfSight.x)
                -position.y*lineOfSight*.46*smoothstep(.55,.98,abs(normalize(viewer).y));
+           transformed.xz*=smoothstep(72.,110.,length(viewer));
        `
         );
       };
@@ -1032,7 +1078,7 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
       temp.scale.set(w, h, d);
       temp.updateMatrix();
       obj.setMatrixAt(i, temp.matrix);
-      obj.setColorAt(i, c);
+      obj.setColorAt(i, far ? c.clone().multiplyScalar(2.92) : c);
     });
     root.add(obj);
     // Keep the inexpensive ground cover and shader-facing distant cards static.
