@@ -88,6 +88,11 @@ async function exercise(offline) {
         document.getElementById('state')?.innerText.includes('失败')
     );
     assert.deepEqual(errors, []);
+    await page.click('[data-start=explore]');
+    async function travel(id) {
+      await press('m');
+      await page.click('.pl-stop[data-room="' + id + '"]');
+    }
     await wait('#verb', '坐下');
     assert.equal(assets.length, 0);
     console.log(name, 'ready. No studio requests at spawn.');
@@ -101,7 +106,7 @@ async function exercise(offline) {
       await wait('#verb', '起身');
       await press('e');
       await wait('#verb', '坐下');
-      await page.click('[data-go="bed"]');
+      await travel('bed');
       await wait('#verb', '躺下休息');
       await press('e');
       await wait('#verb', '起身');
@@ -109,7 +114,7 @@ async function exercise(offline) {
       await wait('#verb', '躺下休息');
       console.log(name, 'camera, chair and bed OK');
     }
-    await page.click('[data-go="office"]');
+    await travel('office');
     await page.waitForFunction(() => performance.getEntriesByName('studio-ready').length > 0);
     await page.waitForTimeout(450);
     assert.equal(assets.length, offline ? 0 : 4);
@@ -120,7 +125,7 @@ async function exercise(offline) {
       await press('Escape');
     } else {
       await snap('office');
-      await page.click('[data-go="car"]');
+      await travel('car');
       await wait('#verb', '上车驾驶');
       await press('e');
       await wait('#place', '山路驾驶');

@@ -2,20 +2,46 @@
 // Local SVG units deliberately coincide with game coordinates. North is −Z.
 import { walls } from '../villa/house.js';
 
+// One set of destinations drives the drawing, the accessible list and the
+// current-room indicator. A destination's label is offset from its spawn.
+export const destinations = [
+  // id, name, activity, label X/Z, selectable rectangle
+  ['fire', '壁炉客厅', '坐在炉边沙发', -11.76, -0.93, [-14.45, -3.01, 5.6, 5.47]],
+  ['office', '工作室', '坐到工作台前', 0, 3.28, [-2.33, -1.08, 4.64, 6.86]],
+  ['car', '越野车旁', '上车驾驶', -11.24, 15.23, [-13.98, 14.4, 6, 5.7]],
+  ['porch', '门廊', '开关入户门', -2.3, 12.62, [-6.34, 10.62, 5.1, 3.45]],
+  ['deck', '观景露台', '坐下看山', -11.64, -4.52, [-16.39, -5.78, 12.41, 2.8]],
+  ['bed', '主卧', '在床上躺下', -23.68, 9.36, [-26.34, 7.84, 8, 4.11]],
+  ['food', '窗边餐桌', '坐上餐椅', -6.44, -1.12, [-8.83, -3.01, 4.42, 5.47]],
+  ['cook', '厨房', '参观厨房岛台', -11.51, 4.64, [-14.47, 2.48, 6.5, 3.76]],
+  ['books', '藏书室', '坐到书桌前', -22.53, 2, [-26, -3.08, 7.3, 8.2]],
+  ['bath', '衣帽间', '开关卫浴门', -24.42, 6.53, [-26.34, 5.25, 5.6, 2.58]],
+  ['hall', '玄关', '坐在换鞋凳上', -5.25, 7.43, [-7.16, 6.31, 3.76, 4.2]]
+];
+
+const inFrame = (x, z) => x >= -27.8 && x <= 6.06 && z >= -6.28 && z < 20.43;
+
+const drivewayBounds = destinations.find(([id]) => id === 'car')[5];
+const inside = (x, z, [left, top, width, depth]) =>
+  x >= left && x <= left + width && z >= top && z <= top + depth;
+
+// The car stop follows the parked vehicle, even after a long drive.
+export function locationOnPlan(x, z, carX, carZ, name = '') {
+  const distance = Math.hypot(carX - x, carZ - z);
+  const room = destinations.find(([id, , , , , bounds]) =>
+    id === 'car' ? distance < 2.9 : inside(x, z, bounds)
+  );
+  return {
+    id: room?.[0],
+    name: name || room?.[1] || (inFrame(x, z) ? '山居附近' : '山谷'),
+    here: inFrame(x, z),
+    parked: inFrame(carX, carZ),
+    inDriveway: inside(carX, carZ, drivewayBounds),
+    distance: distance < 1000 ? Math.round(distance) + ' m' : (distance / 1000).toFixed(1) + ' km'
+  };
+}
+
 export function floorPlan(node, go) {
-  const rooms = [
-    ['books', '藏书室', -21.25, 1.65, -22.53, 1.33, [-26, -3.08, 7.3, 8.2]],
-    ['bed', '主卧', -21.5, 9.35, -23.68, 9.36, [-26.34, 7.84, 8, 4.11]],
-    ['bath', '更衣卫浴', -21.55, 6.61, -24.14, 6.86, [-26.34, 5.25, 5.6, 2.58]],
-    ['fire', '壁炉客厅', -11.31, 1.847, -11.76, -0.93, [-14.45, -3.01, 5.6, 5.47]],
-    ['cook', '厨房', -9.73, 3.54, -11.47, 4.64, [-14.47, 2.48, 6.5, 3.76]],
-    ['food', '窗边餐桌', -6.56, 1.12, -6.41, 0.84, [-8.83, -3.01, 4.42, 5.47]],
-    ['office', '工作室', -0.66, 4.27, -0.08, 2.81, [-2.33, -1.08, 4.64, 6.86]],
-    ['deck', '露台', -8.91, -4.21, -9.05, -4.68, [-16.39, -5.78, 12.41, 2.8]],
-    ['hall', '玄关', -5.38, 8.51, -5.25, 7.57, [-7.16, 6.31, 3.76, 4.2]],
-    ['porch', '归家', -4.9, 12.1, -2.57, 12.17, [-6.34, 10.62, 5.1, 3.45]],
-    ['car', '越野车', -7.86, 15.04, -11.24, 16.52, [-13.98, 14.4, 6, 5.7]]
-  ];
   const stroke = '#172421',
     line = '#7e7763',
     deck = '#998365',
@@ -310,146 +336,167 @@ export function floorPlan(node, go) {
   path('M-26.32 15.414h5m-5-.135v.27m2.5-.27v.27m2.5-.27v.27', gold, 0.042);
   label(-26.32, 14.99, '0', 0.43, gold);
   label(-21.32, 14.99, '5 m', 0.43, gold);
-  // Hit regions sit under the text and above the decorative furniture.
+  // Keep room targets above the furniture and labels over their targets.
   let stops = '',
     badges = '';
-  for (const [id, title, , , x, z, [a, b, w, h]] of rooms) {
-    const width = title.length * 0.54 + 0.623;
-    stops +=
-      '<rect class="pl-area" data-room="' +
-      id +
-      '" x="' +
-      a +
-      '" y="' +
-      b +
-      '" width="' +
-      w +
-      '" height="' +
-      h +
-      '" rx=".05"/>';
-    badges +=
-      '<g data-room="' +
-      id +
-      '" class="pl-tag" transform="translate(' +
-      x +
-      ',' +
-      z +
-      ')" tabindex="0" role="button" aria-label="' +
-      title +
-      '"><rect x="' +
-      -width / 2 +
-      '" y="-.462" width="' +
-      width +
-      '" height=".924" rx=".204"/><text text-anchor="middle" dominant-baseline="central" font-size=".531">' +
-      title +
-      '</text></g>';
+  for (const [id, title, , x, z, [a, b, w, h]] of destinations) {
+    const width = title.length * 0.69 + 0.74;
+    stops += `<rect class="pl-area" data-room="${id}" x="${a}" y="${b}" width="${w}" height="${h}" rx=".1"/>`;
+    badges += `<g data-room="${id}" class="pl-tag" transform="translate(${x},${z})">
+     <g class="pl-badge">
+      <rect x="${-width / 2}" y="-.57" width="${width}" height="1.14" rx=".17"/>
+      <text text-anchor="middle" dominant-baseline="central" font-size=".664">${title}</text>
+     </g>
+    </g>`;
   }
+  const choices = destinations
+    .map(
+      ([id, name, description]) => `
+    <button type="button" class="pl-stop" data-room="${id}">
+     <strong>${name}<em>目标</em></strong><span>${description}</span>
+     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4"/></svg>
+    </button>`
+    )
+    .join('');
   node.innerHTML = `
- <style>
- #plan[hidden]{display:none!important}
- #plan:not([hidden]){position:fixed;z-index:120;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,19,16,.82);backdrop-filter:blur(10px);padding:clamp(8px,2.5vh,28px);box-sizing:border-box;pointer-events:auto;user-select:none;color:#f3e7d0;font-family:"Microsoft YaHei",sans-serif}
- #plan .pl-page{width:min(100%,1290px);height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;overflow:hidden;border-radius:18px;border:1px solid #dfcaa540;background:radial-gradient(ellipse at 55% 34%,#32453c 0,#1d302a 67%,#1a2b25 100%);box-shadow:0 16px 48px #0004}
- #plan .pl-top,#plan .pl-bottom{position:static;display:flex;align-items:center;gap:18px;margin:0 clamp(15px,2.3vw,36px);padding:12px 0;letter-spacing:.035em;font-size:13px;line-height:1.4}
- #plan .pl-top{border-bottom:1px solid #fff2}
- #plan .pl-top strong{font-size:19px;letter-spacing:.14em}
- #plan .pl-top small{color:#dbcaaa;font-size:13px}
- #plan .pl-top button{cursor:pointer;margin-left:auto;background:#ffffff0b;border:1px solid #f9eacf47;padding:6px 14px;line-height:1.45;font-size:13px;color:inherit;border-radius:9px}
- #plan .pl-top button:hover,#plan .pl-top button:focus-visible{color:#182b23;background:#ebd5ac}
- #plan .pl-body{width:100%;height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
- #plan .pl-body svg{display:block;fill:none;width:100%;height:100%;stroke:none;max-width:none;overflow:visible}
- #plan .pl-area{fill:transparent;cursor:pointer}
- #plan .pl-area:hover{fill:#fce4963d}
- #plan .pl-tag{cursor:pointer;outline:none}
- #plan .pl-tag rect{fill:#29382ffc;stroke:#eddcb6;stroke-width:.029}
- #plan .pl-tag text{fill:#fff4dc;font-weight:500}
- #plan .pl-tag:hover rect,#plan .pl-tag:focus-visible rect,#plan .pl-tag.is-hot rect{fill:#f6dfa8;stroke:#6e5127}
- #plan .pl-tag:hover text,#plan .pl-tag:focus-visible text,#plan .pl-tag.is-hot text{fill:#13271e}
- #plan .pl-bottom{border-top:1px solid #fff2;color:#e3d2b7;flex-wrap:wrap}
- #plan .pl-bottom span{display:flex;align-items:center;gap:7px}
- #plan .pl-bottom i{display:inline-block;width:10px;height:10px;box-shadow:0 0 0 1px #f4e6cb;border-radius:50%;background:#e36142}
- #plan i.pl-auto{background:#d99b4f;border-radius:2px}
- #plan .pl-note{margin-left:auto}
- #plan .pl-shortcuts{display:none}
- @media(max-width:650px) and (orientation:portrait){
-  #plan .pl-top,#plan .pl-bottom{gap:13px;padding:12px 0;font-size:12px}
-  #plan .pl-top strong{font-size:16px}
-  #plan .pl-page{grid-template-rows:auto minmax(0,1fr) auto auto}
-  #plan .pl-body svg{height:auto;min-width:600px}
-  #plan .pl-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:9px 12px}
-  #plan .pl-shortcuts button{display:block;cursor:pointer;font-size:12px;padding:9px 1px;border:1px solid #fff3;border-radius:7px;background:#ffffff0a;color:inherit}
-  #plan .pl-note{margin-left:0}
- }
- @media(max-height:510px){#plan .pl-top,#plan .pl-bottom{font-size:11px;gap:10px;padding:4px 0}#plan .pl-top strong{font-size:14px}#plan .pl-top button{font-size:11px;padding:3px 9px}}
- </style>
- <div class="pl-page" role="dialog" aria-modal="true" aria-label="松岭别墅户型图">
-  <div class="pl-top"><strong>松岭别墅</strong><small>户型图</small><button type="button" aria-label="关闭户型图">返回 ×</button></div>
-  <div class="pl-body">
-   <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28.2 -6.82 34.82 27.46" preserveAspectRatio="xMidYMid meet" role="group" aria-label="点击房间前往">
+  <div class="pl-page" role="dialog" aria-modal="true" aria-labelledby="pl-title" aria-describedby="pl-instruction">
+    <div class="pl-top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></svg>
+      <strong id="pl-title">山居地图</strong>
+      <span class="pl-where"><i class="pl-dot"></i>你在<b id="pl-location"></b></span>
+      <button type="button" aria-label="关闭户型图，返回游戏" aria-keyshortcuts="Escape M">返回游戏 <kbd>Esc</kbd></button>
+    </div>
+    <div class="pl-body">
+     <div class="pl-drawing">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28.2 -6.82 34.82 27.88" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
    <defs>
     <pattern id="plWood" width=".312" height=".312" patternUnits="userSpaceOnUse"><rect width=".318" height=".32" fill="#e0ceac"/><path d="M0 0v.318" stroke="#cdb891" stroke-width=".028"/></pattern>
     <pattern id="plDeck" width=".21" height=".21" patternUnits="userSpaceOnUse"><rect width=".219" height=".219" fill="#b69d77"/><path d="M0 0h.22" stroke="#7d6646" stroke-width=".052"/></pattern>
     <pattern id="plTile" width=".383" height=".383" patternUnits="userSpaceOnUse"><rect width=".39" height=".39" fill="#b2b8a5"/><path d="M0 .39V0h.39" stroke="#788470" stroke-width=".039"/></pattern>
     <pattern id="plSolid" width=".173" height=".173" patternUnits="userSpaceOnUse"><rect width=".18" height=".18" fill="#394739"/><path d="M0 .173.173 0" stroke="#6c7966" stroke-width=".023"/></pattern>
    </defs>
-   ${drawing}${stops}${badges}
-   <g class="pl-car" pointer-events="none"><rect x="-.275" y="-.397" width=".55" height=".794" rx=".124" fill="#e6a452" stroke="#fff0d0" stroke-width=".057"/><rect x="-.192" y="-.217" width=".384" height=".128" rx=".034" fill="#1e2924"/><rect x="-.192" y=".137" width=".384" height=".114" rx=".034" fill="#1e2924"/></g>
-   <g class="pl-me" pointer-events="none"><circle r=".475" fill="#d04a343c"/><path d="M-.151.215L0 .556.151.215Z" stroke="#fff6e6" stroke-width=".049" fill="#ed6041"/><circle r=".211" fill="#e4573a" stroke="#fff6e6" stroke-width=".084"/></g>
-   </svg>
-  </div>
-  <div class="pl-shortcuts">${rooms.map(([id, title]) => '<button type="button" data-room="' + id + '">' + title + '</button>').join('')}</div>
-  <div class="pl-bottom"><span><i></i>你的位置</span><span><i class="pl-auto"></i>车辆</span><span class="pl-note">选择房间即可前往</span></div>
- </div>`;
+      ${drawing}${stops}${badges}
+      <g class="pl-car" data-room="car"><circle r=".8" fill="transparent"/><rect x="-.324" y="-.513" width=".648" height="1.026" rx=".145" fill="#efbc69" stroke="#1c2622" stroke-width=".067"/><rect x="-.231" y="-.281" width=".462" height=".171" rx=".034" fill="#1e2924"/><rect x="-.231" y=".195" width=".462" height=".137" rx=".034" fill="#1e2924"/></g>
+      <g class="pl-me" pointer-events="none"><circle r=".57" fill="#c7523644"/><path d="M-.22.271L0 .716.22.271Z" stroke="#fff6e6" stroke-width=".052" fill="#ed6041"/><circle r=".274" fill="#e4573a" stroke="#fff6e6" stroke-width=".092"/></g>
+      </svg>
+     </div>
+     <div class="pl-legend">
+       <span><i class="pl-dot"></i><span class="pl-position">你的位置</span></span>
+       <span><i class="pl-auto"></i><span class="pl-distance"></span></span>
+     </div>
+    </div>
+    <div class="pl-travel">
+      <div class="pl-heading"><strong>快速移动</strong><span id="pl-instruction">点击房间或地点直接前往</span></div>
+      <div class="pl-shortcuts">${choices}</div>
+      <div class="pl-help"><span><kbd>↑</kbd><kbd>↓</kbd> 选择&emsp;<kbd>Enter</kbd> 前往</span><span>到达后靠近物品，按 <kbd>E</kbd> 或点互动按钮</span></div>
+    </div>
+  </div>`;
   const me = node.querySelector('.pl-me'),
-    car = node.querySelector('.pl-car');
-  const note = node.querySelector('.pl-note'),
-    tags = node.querySelectorAll('.pl-tag');
+    car = node.querySelector('.pl-car'),
+    location = node.querySelector('#pl-location'),
+    distance = node.querySelector('.pl-distance'),
+    position = node.querySelector('.pl-position'),
+    leave = node.querySelector('.pl-top button'),
+    list = node.querySelector('.pl-shortcuts'),
+    buttons = Array.from(node.querySelectorAll('.pl-stop')),
+    links = Array.from(node.querySelectorAll('[data-room]'));
   const close = () => {
     node.hidden = true;
+    node.dispatchEvent(new Event('planclose'));
   };
-  node.querySelector('.pl-top button').onclick = close;
+  leave.onclick = close;
   node.onclick = (e) => {
-    if (e.target === node) {
-      close();
-      return;
-    }
+    if (e.target === node) return close();
     const id = e.target.closest('[data-room]')?.dataset.room;
     if (id) {
       e.stopPropagation();
       go(id);
     }
   };
+  // Both the room and its list entry highlight together. Pointer hover
+  // temporarily overrides keyboard selection without moving keyboard focus.
+  let hover, focused;
+  function paint() {
+    for (const el of links) el.classList.toggle('is-hot', el.dataset.room === (hover || focused));
+  }
+  for (const el of links) {
+    el.onpointerenter = () => {
+      hover = el.dataset.room;
+      paint();
+    };
+    el.onpointerleave = () => {
+      hover = undefined;
+      paint();
+    };
+  }
+  list.addEventListener('focusin', (e) => {
+    focused = e.target.dataset.room;
+    hover = undefined;
+    paint();
+  });
+  list.addEventListener('focusout', () => {
+    focused = undefined;
+    paint();
+  });
   node.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const index = buttons.indexOf(e.target);
+    const last = buttons.length - 1;
+    if (e.key === 'Tab') {
+      if (e.shiftKey && e.target === leave) {
+        e.preventDefault();
+        buttons[last].focus();
+      } else if (!e.shiftKey && index === last) {
+        e.preventDefault();
+        leave.focus();
+      }
       return;
     }
-    if (![' ', 'Enter'].includes(e.key) || !e.target.matches('.pl-tag')) return;
+    // Use native button activation; keep Space out of the driving controls.
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.stopPropagation();
+      return;
+    }
+    if (index < 0) return;
+    const columns = Number(getComputedStyle(list).getPropertyValue('--pl-columns')) || 1;
+    const target = {
+      ArrowDown: index + columns,
+      ArrowUp: index - columns,
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      Home: 0,
+      End: last
+    }[e.key];
+    if (!Number.isInteger(target)) return;
     e.preventDefault();
     e.stopPropagation();
-    go(e.target.dataset.room);
+    buttons[(target + buttons.length) % buttons.length].focus();
   };
-  const arrows = node.querySelectorAll('.pl-area');
-  arrows.forEach((el, i) => {
-    el.onpointerenter = () => tags[i].classList.add('is-hot');
-    el.onpointerleave = () => tags[i].classList.remove('is-hot');
-  });
-  let last = '';
-  const stay = (x, z) =>
-    Number.isFinite(x) && Number.isFinite(z) && x >= -27.8 && x <= 6.06 && z >= -6.28 && z < 20.43;
-  function marker(el, x, z, a = 0) {
-    const inBounds = stay(x, z);
-    el.setAttribute('visibility', inBounds ? 'visible' : 'hidden');
-    if (inBounds) el.setAttribute('transform', 'translate(' + x + ' ' + z + ') rotate(' + a + ')');
-    return inBounds;
+  function marker(el, visible, x, z, a = 0) {
+    el.setAttribute('visibility', visible ? 'visible' : 'hidden');
+    if (visible) el.setAttribute('transform', `translate(${x} ${z}) rotate(${a})`);
   }
-  return function update(x, z, yaw = 0, carX = -7.86, carZ = 15.04) {
-    const tuple = [x, z, yaw, carX, carZ].join('/');
-    if (last === tuple) return;
+  let last = '';
+  return function update(x, z, yaw = 0, carX = -7.86, carZ = 15.04, name = '') {
+    const goal = node.dataset.goal;
+    const tuple = [x, z, yaw, carX, carZ, name, goal].join('/');
+    if (tuple === last) return;
     last = tuple;
-    const haveMe = marker(me, x, z, (-yaw * 180) / Math.PI),
-      haveCar = marker(car, carX, carZ);
-    note.textContent = (haveMe ? '' : '人在图外　') + (haveCar ? '' : '车在图外　') + '选择房间即可前往';
+    const state = locationOnPlan(x, z, carX, carZ, name);
+    marker(me, state.here, x, z, (-yaw * 180) / Math.PI);
+    marker(car, state.parked, carX, carZ);
+    location.textContent = state.name;
+    position.textContent = state.here ? '你的位置' : '你在图外';
+    distance.textContent = (state.parked ? '越野车' : '越野车在图外') + ' · ' + state.distance;
+    for (const el of links) {
+      if (el.dataset.room === 'car' && el.matches('.pl-tag,.pl-area')) {
+        el.setAttribute('visibility', state.inDriveway ? 'visible' : 'hidden');
+      }
+      el.classList.toggle('is-goal', goal === el.dataset.room);
+      if (el.classList.contains('pl-stop')) {
+        if (el.dataset.room === state.id) el.setAttribute('aria-current', 'location');
+        else el.removeAttribute('aria-current');
+      }
+    }
   };
 }

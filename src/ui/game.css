@@ -324,37 +324,149 @@ nav button[aria-pressed='true'],
 #playUI button:hover {
   background: #64725add;
 }
-#playUI .navtools {
+#playUI .title {
   position: absolute;
-  right: 3vw;
-  top: 4.1%;
+  top: 4.6%;
+  left: 3vw;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  text-shadow: 0 1px 10px #0009;
 }
-#playUI .navtools button {
-  font-size: 13px;
-  color: #f6f2dd;
-  padding: 10px 15px;
-  border: 1px solid #faf4db47;
+#playUI .title svg {
+  width: 48px;
+  height: 38px;
+  stroke: #f9efcf;
+  stroke-width: 1.2;
+}
+#playUI .title small {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  color: #f4e4be;
+}
+#place {
+  font-size: 20px;
+  letter-spacing: 0.11em;
+  font-weight: 550;
+  line-height: 1.56;
+}
+#playUI .actions {
+  position: absolute;
+  bottom: 3.2%;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+#act:not(.ready) {
+  background: #1a2c28db;
+  color: #fff6df;
+}
+#act {
+  background: #16221ed6;
+  color: #fff7db;
+  box-shadow: 0 3px 12px #0002;
+  font-size: 15px;
+  letter-spacing: 0.04em;
   border-radius: 8px;
-  background: #13201ce0;
+  padding: 9px 17px 9px 10px;
+  border: 1px solid #faf2cf55;
+  display: flex;
+  align-items: center;
+  gap: 11px;
 }
-#pov kbd {
-  font: 600 11px system-ui;
-  display: inline-block;
-  margin-left: 8px;
-  padding: 0 4px;
-  border: 1px solid #f6f2dd7a;
+#act.ready {
+  background: #f3e6c9;
+  color: #192b25;
+  border-color: #fff1c9;
+}
+#act.ready:hover {
+  background: #fff5df;
+}
+#act b {
+  background: #334439;
   border-radius: 4px;
-  line-height: 16px;
-  vertical-align: 1px;
+  padding: 2px 9px;
+  color: #fbf1d9;
+  font-size: 14px;
 }
-#playUI .navtools #pov:hover {
-  background: #425a4cef;
+#hint {
+  font-size: 12px;
+  text-shadow: 0 2px 4px black;
+  color: #f9f3dd;
+  letter-spacing: 0.06em;
 }
-#playUI .navtools #layout {
-  background: #f4e7c9;
-  color: #23372e;
+#speed {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 5px #222;
+}
+#roadHud {
+  position: absolute;
+  right: 3.1vw;
+  top: calc(4.1% + 60px);
+  width: clamp(116px, 13.6vw, 170px);
+  pointer-events: none;
+  text-align: center;
+}
+#roadHud canvas {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #fff3d477;
+  box-shadow: 0 3px 15px #161b1970;
+}
+#roadHud span {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  background: #122820bb;
+  color: #fbf2d8;
+}
+@media (max-height: 565px), (max-width: 640px) {
+  #roadHud {
+    top: calc(3% + 50px);
+    width: 94px;
+  }
+  #roadHud span {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+}
+@media (max-height: 440px) {
+  #roadHud {
+    top: calc(3% + 42px);
+    width: 76px;
+  }
+  #roadHud span {
+    display: none;
+  }
+}
+#note {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #17251ee6;
+  color: #fff1ce;
+  padding: 7px 15px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#stick {
+  pointer-events: auto;
+  touch-action: none;
+}
+#playUI button:not(#act) {
+  transition: background 0.17s;
+}
+#playUI button:hover {
+  background: #64725add;
 }
 #playUI .title {
   position: absolute;
@@ -533,75 +645,6 @@ body.quiet #playUI {
 body.quiet #playUI button,
 body.quiet #stick {
   pointer-events: none;
-}
-@media (pointer: coarse), (max-width: 780px) {
-  #playUI .title svg,
-  #hint,
-  #sound,
-  #pov kbd {
-    display: none;
-  }
-  #playUI .title {
-    top: 3%;
-  }
-  #playUI .navtools {
-    top: 3%;
-    gap: 3px;
-  }
-  #playUI .navtools button {
-    font-size: 12px;
-    padding: 8px 10px;
-  }
-  #place {
-    font-size: 16px;
-  }
-  #quick button {
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-  #stick {
-    display: grid;
-    bottom: 15%;
-  }
-  #brake:not([hidden]) {
-    display: block;
-    position: absolute;
-    right: 6%;
-    bottom: 31%;
-    background: #78422bee;
-    color: white;
-    padding: 10px 22px;
-    border-radius: 8px;
-  }
-  #act {
-    position: absolute;
-    right: 5%;
-    bottom: calc(100% + 4dvh);
-    font-size: 13px;
-  }
-  #playUI .actions {
-    bottom: 2.4%;
-  }
-  #speed {
-    position: absolute;
-    bottom: calc(100% + 14dvh);
-    right: 5%;
-  }
-}
-@media (max-width: 410px) {
-  #playUI .navtools button {
-    padding: 8px 6px;
-  }
-  #place {
-    font-size: 14px;
-  }
-  #quick button {
-    font-size: 12px;
-    padding: 6px 7px;
-  }
-  #playUI .title small {
-    letter-spacing: 0.1em;
-  }
 }
 nav#nav {
   display: flex;

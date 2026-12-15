@@ -186,7 +186,8 @@ export function createPlayerHud(go) {
       park = driving.park;
     const { x, z } = drive ? park : player;
     const name = placeName(mode, x, z);
-    const title = interactionLabel(mode, restSeat, choice);
+    const moving = drive && abs(driving.speed) > 0.56;
+    const title = moving ? '按住刹车' : interactionLabel(mode, restSeat, choice);
     if (title !== lastLabel || name !== lastName || mode !== lastMode) {
       lastLabel = title;
       lastName = name;
@@ -194,16 +195,19 @@ export function createPlayerHud(go) {
       place.innerText = name;
       verb.innerText = title;
       call.classList.toggle('ready', !!choice);
+      call.disabled = waiting;
       key.hidden = waiting;
+      key.textContent = moving ? '空格' : 'E';
+      call.classList.toggle('moving', moving);
       speedo.hidden = brake.hidden = route.hidden = !drive;
       const help = waiting
         ? '拖动环顾　R 复位'
         : drive
-          ? 'W 前进　S 倒车　A / D 转向　空格 刹车　R 复位'
+          ? 'W 前进　S 倒车　A / D 转向　R 复位'
           : restSeat
             ? '拖动环顾　E 起身'
-            : 'WASD 走动　Shift 奔跑　拖动环顾　滚轮调整视距';
-      hint.innerText = help + '　V 切换视角';
+            : 'WASD 移动　Shift 奔跑　鼠标拖动环顾';
+      hint.innerText = help + '　F1 操作指南';
     }
     if (drive) {
       const speed = driving.speed;
@@ -216,7 +220,7 @@ export function createPlayerHud(go) {
       }
       drawRoute(clock, driving);
     }
-    if (!plan.hidden) updateMap(x, z, direction, park.x, park.z);
+    if (!plan.hidden) updateMap(x, z, direction, park.x, park.z, name);
   }
   return { plan, call, notice, toast, tick, update };
 }

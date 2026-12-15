@@ -22,6 +22,7 @@
     "preview": "node tools/preview.mjs",
     "test": "node --test tests/*.test.js",
     "test:e2e": "node tools/smoke.mjs",
+    "test:journey": "node tools/journey.mjs",
     "bench": "node tools/measure.mjs",
     "format": "prettier \"src/**/*.js\" \"src/**/*.css\" \"tools/*.mjs\" \"tests/*.js\" \"package.json\" \"eslint.config.js\" --write",
     "format:check": "prettier \"src/**/*.js\" \"src/**/*.css\" \"tools/*.mjs\" \"tests/*.js\" \"package.json\" \"eslint.config.js\" --check",

@@ -20,33 +20,49 @@ const worker = await build({
   format: 'iife',
   legalComments: 'none'
 });
-const [result, template, style, settingsStyle, bindingStyle, gameStyle, license] = await Promise.all([
-  build({
-    entryPoints: ['src/main.js'],
-    define: {
-      BAKE_REFLECTION: String(baking),
-      TERRAIN_SOURCE: JSON.stringify(worker.outputFiles[0].text)
-    },
-    bundle: true,
-    write: false,
-    minify: true,
-    target: 'es2022',
-    format: 'iife',
-    legalComments: 'none',
-    charset: 'utf8'
-  }),
-  readFile('src/ui/template.html', 'utf8'),
-  readFile('src/ui/flight.css', 'utf8'),
-  readFile('src/ui/settings.css', 'utf8'),
-  readFile('src/ui/binding.css', 'utf8'),
-  readFile('src/ui/game.css', 'utf8'),
-  readFile('node_modules/three/LICENSE', 'utf8')
-]);
+const [result, template, style, settingsStyle, bindingStyle, gameStyle, interfaceStyles, license] =
+  await Promise.all([
+    build({
+      entryPoints: ['src/main.js'],
+      define: {
+        BAKE_REFLECTION: String(baking),
+        TERRAIN_SOURCE: JSON.stringify(worker.outputFiles[0].text)
+      },
+      bundle: true,
+      write: false,
+      minify: true,
+      target: 'es2022',
+      format: 'iife',
+      legalComments: 'none',
+      charset: 'utf8'
+    }),
+    readFile('src/ui/template.html', 'utf8'),
+    readFile('src/ui/flight.css', 'utf8'),
+    readFile('src/ui/settings.css', 'utf8'),
+    readFile('src/ui/binding.css', 'utf8'),
+    readFile('src/ui/game.css', 'utf8'),
+    Promise.all(
+      ['basecamp', 'plan', 'photo'].map((name) => readFile('src/ui/' + name + '.css', 'utf8'))
+    ),
+    readFile('node_modules/three/LICENSE', 'utf8')
+  ]);
 const code = result.outputFiles[0].text;
 const base =
   template
     .trim()
-    .replace('%%STYLES%%', () => gameStyle + '\n' + style + '\n' + settingsStyle + '\n' + bindingStyle) +
+    .replace(
+      '%%STYLES%%',
+      () =>
+        gameStyle +
+        '\n' +
+        style +
+        '\n' +
+        settingsStyle +
+        '\n' +
+        bindingStyle +
+        '\n' +
+        interfaceStyles.join('\n')
+    ) +
   '\n<!--\nThree.js\n' +
   license +
   '\n-->\n';
@@ -74,8 +90,11 @@ for (const key of (await readdir('assets', { recursive: true }))
 const study = JSON.parse(await readFile('assets/study/parts.json', 'utf8'));
 for (const key of study.parts) assert(web[key], 'Missing ' + key);
 function render(manifest, entry) {
+  const { 'title/house.webp': poster, ...other } = manifest;
+  assert(poster, 'Missing title scenery');
   const page = base
-    .replace('%%ASSETS%%', () => JSON.stringify(manifest))
+    .replace('%%POSTER%%', () => poster)
+    .replace('%%ASSETS%%', () => JSON.stringify(manifest === inline ? other : manifest))
     .replace('%%ENTRY%%', () => entry);
   assert(!/%%[A-Z_]+%%/.test(page));
   return page;

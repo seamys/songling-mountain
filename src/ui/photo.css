@@ -1,0 +1,320 @@
+#ui {
+  --photo-ink: #11241fdc;
+  --photo-line: #efe6cd3b;
+  --photo-gold: #efce8f;
+  color: #fff8ea;
+}
+#ui #shade {
+  background: linear-gradient(#091b18a8, transparent 23%, transparent 64%, #081815b0);
+}
+#ui header {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+}
+#ui header span {
+  display: block;
+  color: #ffe1a7;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 5px #111;
+}
+#ui h1 {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 30px);
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+#ui #controls {
+  align-items: center;
+  gap: 6px;
+}
+#ui #controls button,
+#ui .photo-strip,
+#ui #photo-groups {
+  border: 1px solid var(--photo-line);
+  background: var(--photo-ink);
+  border-radius: 7px;
+  box-shadow: 0 2px 12px #04170d29;
+  backdrop-filter: blur(12px);
+}
+#ui #controls button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 11px;
+}
+#ui kbd {
+  font: 600 11px system-ui;
+  border: 1px solid #ffffff55;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+#ui #controls #capture {
+  background: var(--photo-gold);
+  color: #102820;
+  font-weight: 650;
+}
+#ui #capture kbd {
+  border-color: #19251859;
+}
+#ui #capture:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+#ui #controls button:hover,
+#ui .photo-strip button:hover,
+#ui #photo-groups button:hover {
+  background: #406054;
+}
+#ui #controls button[aria-pressed='true'],
+#ui #controls #capture:hover {
+  background: #fff2d4;
+  color: #132c24;
+}
+#ui button:focus-visible {
+  outline: 2px solid #fff1c6;
+  outline-offset: -3px;
+}
+#ui footer {
+  width: min(740px, 94vw);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 6px;
+  bottom: max(3.5dvh, env(safe-area-inset-bottom));
+}
+#ui #guide {
+  display: block;
+  order: -1;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: #fff8ea;
+  text-align: center;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 6px #031412;
+  margin-bottom: 3px;
+}
+#ui #photo-groups {
+  pointer-events: auto;
+  display: flex;
+  padding: 3px;
+  max-width: 100%;
+  gap: 2px;
+}
+#ui #photo-groups button {
+  padding: 5px clamp(8px, 1.8vw, 17px);
+  color: #e4e8e1;
+  font-size: 13px;
+  border-radius: 4px;
+}
+#ui #photo-groups button[aria-pressed='true'] {
+  background: #f3d89e21;
+  color: #f9d89d;
+  box-shadow: inset 0 -2px var(--photo-gold);
+}
+#ui .photo-strip {
+  pointer-events: auto;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 4px;
+  gap: 3px;
+}
+#ui .photo-step {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  color: var(--photo-gold);
+  border-radius: 5px;
+}
+#ui .photo-step:first-child svg {
+  transform: rotate(180deg);
+}
+#ui #nav {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: start;
+  max-width: 100%;
+  overflow: auto hidden;
+  padding: 0;
+  gap: 3px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 4px;
+  backdrop-filter: none;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+#ui #nav button {
+  font-size: 14px;
+  padding: 7px 14px;
+  min-height: 37px;
+  border-radius: 4px;
+}
+#ui #nav button[aria-pressed='true'] {
+  background: #f5e8cd;
+  color: #11281f;
+  font-weight: 600;
+}
+#ui #mapbox {
+  z-index: 2;
+  top: calc(4.2% + 48px);
+  border-radius: 8px;
+  background: #142b25f5;
+  width: min(365px, 92vw, calc(96dvh - 120px));
+}
+#ui #zone {
+  top: 26%;
+}
+#ui #tracker {
+  color: #fff8ea;
+  text-shadow: 0 1px 6px #0a1816;
+}
+body.quiet #ui * {
+  pointer-events: none;
+  visibility: hidden;
+}
+#photo-feedback {
+  position: fixed;
+  z-index: 3;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10271ff5;
+  border: 1px solid #f6d2977a;
+  border-radius: 7px;
+  padding: 9px 16px;
+  max-width: 95vw;
+  width: max-content;
+  color: #fff2d5;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.play #photo-feedback {
+  display: none;
+}
+@media (max-width: 1160px) {
+  #ui #tracker {
+    bottom: auto;
+    top: calc(4.2% + 62px);
+  }
+  #ui #north {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #ui kbd {
+    display: none;
+  }
+  #ui #controls button {
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  #ui #guide {
+    font-size: 11px;
+  }
+  #ui #nav button {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  #ui #photo-groups button {
+    min-height: 34px;
+    padding-inline: clamp(7px, 1.9vw, 12px);
+  }
+}
+@media (max-width: 560px) {
+  #ui header {
+    top: max(14px, env(safe-area-inset-top));
+  }
+  #ui #controls {
+    left: 4%;
+    right: 4%;
+    top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+    justify-content: space-between;
+    gap: 3px;
+  }
+  #ui #tracker {
+    display: flex;
+    left: auto;
+    top: max(18px, env(safe-area-inset-top));
+    right: 4%;
+  }
+  #ui #mapbox {
+    top: calc(max(14px, env(safe-area-inset-top)) + 104px);
+    width: min(92vw, calc(96dvh - 178px));
+  }
+  #ui #photo-groups {
+    width: 100%;
+  }
+  #ui #photo-groups button {
+    flex: 1;
+    padding-inline: 0;
+  }
+  #ui .photo-step {
+    width: 33px;
+  }
+}
+@media (max-width: 368px) {
+  #ui #controls button {
+    padding-inline: 6px;
+    min-width: 34px;
+  }
+  #ui #locate svg {
+    display: none;
+  }
+}
+@media (max-height: 475px) {
+  #ui #tracker,
+  #ui #zone {
+    display: none;
+  }
+  #ui #controls {
+    top: 3%;
+  }
+  #ui header {
+    top: 3%;
+  }
+  #ui #controls button {
+    height: 34px;
+    min-width: 32px;
+    padding: 0 6px;
+  }
+  #ui #controls kbd {
+    display: none;
+  }
+  #ui footer {
+    gap: 3px;
+    bottom: max(2dvh, env(safe-area-inset-bottom));
+  }
+  #ui #guide {
+    margin-bottom: 0;
+  }
+  #ui #photo-groups button,
+  #ui #nav button,
+  #ui .photo-step {
+    min-height: 30px;
+    height: 30px;
+    padding-block: 2px;
+  }
+  #ui #photo-groups,
+  #ui .photo-strip {
+    padding: 2px;
+  }
+}
+@media (max-height: 475px) and (max-width: 560px) {
+  #ui #controls {
+    top: calc(3% + 47px);
+  }
+  #ui #mapbox {
+    top: calc(3% + 86px);
+  }
+}

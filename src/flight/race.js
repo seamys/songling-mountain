@@ -24,6 +24,7 @@ export class Race {
   #before;
   #stored;
   #persist;
+  #records = new Map();
 
   constructor({ model, course, stored = () => 0, persist = () => {} }) {
     this.#model = model;
@@ -57,8 +58,12 @@ export class Race {
   get track() {
     return this.level < 0 ? null : this.#course.info(this.#model.position, this.#model.rotation);
   }
-  get #recordKey() {
-    return 'time.' + this.level + '.v1';
+  bestFor(level) {
+    if (!Number.isInteger(level) || level < 0 || level >= courses.length) return 0;
+    const time = Number(this.#stored('time.' + level + '.v1', 0));
+    // Keep records for this session even if browser storage is unavailable.
+    const local = this.#records.get(level) ?? 0;
+    return Number.isFinite(time) && time > 0 ? Math.min(local || time, time) : local;
   }
 
   reset(pad = this.#model.pad) {
@@ -68,8 +73,7 @@ export class Race {
     this.count = this.elapsed = this.mah = this.#noticeLeft = 0;
     this.#model.reset(pad, courses[this.level]?.spawn);
     this.#course.reset(this.level);
-    const time = this.level < 0 ? 0 : Number(this.#stored(this.#recordKey, 0));
-    this.best = Number.isFinite(time) && time > 0 ? time : 0;
+    this.best = this.bestFor(this.level);
   }
 
   select(level) {
@@ -95,11 +99,11 @@ export class Race {
 
   start(radio = null) {
     if (this.flying) return '';
-    if (this.crash || this.finish) this.reset();
-    this.#rc = !!radio;
     if (radio && (!radio.ready || radio.throttle > 0.08)) {
       return radio.ready || radio.lowRequired ? 'throttle' : 'unavailable';
     }
+    if (this.crash || this.finish) this.reset();
+    this.#rc = !!radio;
     // Restart an interrupted countdown, but resume a timed run in place.
     this.count = this.level >= 0 && !this.elapsed ? 3 : 0;
     this.#lastTone = -1;
@@ -128,7 +132,8 @@ export class Race {
     this.newBest = !this.best || this.elapsed < this.best;
     if (this.newBest) {
       this.best = this.elapsed;
-      this.#persist(this.#recordKey, this.best);
+      this.#records.set(this.level, this.best);
+      this.#persist('time.' + this.level + '.v1', this.best);
     }
   }
 

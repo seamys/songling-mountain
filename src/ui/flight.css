@@ -1,287 +1,6 @@
 body.airborne #playUI {
   display: none;
 }
-#flight {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  color: #fff5df;
-  background: linear-gradient(#0d201f63, transparent 24%, transparent 62%, #0a1717a3);
-  font-variant-numeric: tabular-nums;
-  text-shadow:
-    0 1px 4px #101d19,
-    0 0 12px #101d19aa;
-  user-select: none;
-}
-#flight.clean {
-  display: none;
-}
-#flight header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  right: 3vw;
-  left: 3vw;
-  top: 4%;
-  gap: 5px;
-}
-#flight nav {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
-  padding: 0;
-  margin: 0;
-  overflow: visible;
-}
-#flight button {
-  pointer-events: auto;
-  padding: 9px 15px;
-  font-size: 13px;
-  text-shadow: none;
-  background: #13201ee0;
-  color: #fcf6e3;
-  border-radius: 8px;
-  border: 1px solid #fcf6e34a;
-}
-#flight button:disabled {
-  cursor: default;
-  color: #c3c7b9;
-}
-#flight button:not(:disabled):hover {
-  background: #476653;
-}
-#flight #start,
-#flight [aria-pressed='true'] {
-  background: #f3e6c9;
-  color: #14271d;
-}
-#flight #start:hover,
-#flight [aria-pressed='true']:hover {
-  background: #fff7e2;
-}
-#flight .id {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font:
-    bold 18px/1.5 ui-monospace,
-    Consolas,
-    monospace;
-  letter-spacing: 0.12em;
-}
-#flight .id i {
-  background: #e7b671;
-  border: 1px solid #fff5df;
-  border-radius: 50%;
-  width: 9px;
-  height: 9px;
-  box-shadow: 0 1px 3px #101c16;
-}
-#flight .id small {
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  font-weight: 400;
-}
-#flight.running {
-  background: none;
-}
-#flight.running header,
-#flight.running .flight-bottom {
-  visibility: hidden;
-  pointer-events: none;
-}
-#flight .telemetry {
-  position: absolute;
-  clip-path: inset(100%);
-  pointer-events: none;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-#flight .flight-bottom {
-  position: absolute;
-  bottom: 3.3%;
-  width: 100%;
-  display: grid;
-  justify-items: center;
-  gap: 9px;
-}
-#flight .standby {
-  display: grid;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  background: #101c1be0;
-  backdrop-filter: blur(10px);
-  border: 1px solid #fff3d648;
-  border-radius: 13px;
-  max-width: 96vw;
-}
-#flight .standby button {
-  background: transparent;
-  border-color: transparent;
-}
-#flight .pad-row,
-#flight .race-row,
-#flight .run-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-#flight .pad-row button {
-  padding: 4px 12px;
-}
-#flight .race-row {
-  border-bottom: 1px solid #fff2da36;
-  padding-bottom: 9px;
-}
-#flight .race-row b {
-  font:
-    600 12px Consolas,
-    monospace;
-  opacity: 0.73;
-  margin-right: 8px;
-}
-#flight .race-row button {
-  padding: 7px 11px;
-  letter-spacing: 0.03em;
-}
-#flight .race-row [aria-pressed='true'] {
-  color: #a1fff1;
-  background: #24695882;
-  border-color: #53c8af85;
-}
-#flight .pad-row small {
-  margin-right: 6px;
-  font-size: 12px;
-}
-#flight .run-row button {
-  padding: 7px 14px;
-  border-color: #ffffff29;
-}
-#flight .run-row #source {
-  margin-right: auto;
-}
-#flight .run-row #restart {
-  margin-left: auto;
-}
-#flight .run-row #next-race {
-  color: #9cffe3;
-}
-#flight .track-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 9px;
-  gap: 12px;
-  color: #f6e9d8;
-  font-size: 13px;
-}
-#flight #best {
-  font:
-    600 12px Consolas,
-    monospace;
-  color: #97f7ce;
-}
-#flight .flight-msg {
-  padding: 6px 14px;
-  border-radius: 7px;
-  font-size: 13px;
-  background: #10231dc4;
-}
-#flight p {
-  margin: 0;
-  font-size: 12px;
-  color: #fff8e8;
-  text-align: center;
-  max-width: 96vw;
-}
-@media (max-width: 810px) {
-  #flight #f-help {
-    font-size: 11px;
-  }
-  #flight nav {
-    gap: 3px;
-  }
-  #flight .id small {
-    display: none;
-  }
-  #flight header {
-    top: 2%;
-  }
-  #flight nav button {
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-}
-@media (max-width: 680px) {
-  #flight .race-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  #flight .id {
-    display: none;
-  }
-  #flight header {
-    justify-content: center;
-  }
-  #flight .track-line,
-  #flight .flight-msg {
-    font-size: 11px;
-  }
-  #flight .standby {
-    gap: 6px;
-  }
-  #flight .run-row button {
-    padding: 6px;
-    font-size: 12px;
-  }
-  #flight nav button {
-    padding: 6px;
-    font-size: 11px;
-  }
-}
-@media (max-height: 470px) {
-  #flight .flight-bottom {
-    gap: 4px;
-    bottom: 2%;
-  }
-  #flight .standby {
-    gap: 4px;
-    padding: 5px 8px;
-  }
-  #flight .flight-msg,
-  #flight .track-line {
-    font-size: 11px;
-    padding: 2px 6px;
-  }
-  #flight .run-row button,
-  #flight .race-row button,
-  #flight .pad-row button {
-    padding: 4px 7px;
-  }
-  #flight .race-row {
-    padding-bottom: 4px;
-  }
-  #flight p {
-    display: none;
-  }
-}
-@media (max-width: 510px) {
-  #playUI .title {
-    top: calc(3% + 44px);
-  }
-  #playUI .navtools {
-    left: 3vw;
-    right: 3vw;
-    justify-content: space-between;
-  }
-  #playUI .navtools button {
-    flex: 1;
-    padding: 8px 4px;
-  }
-}
-
 body.airborne.pal {
   background: #070809;
 }
@@ -290,87 +9,713 @@ body.airborne.pal #view {
   width: min(100vw, 133.33333dvh);
   height: min(75vw, 100dvh);
 }
-#bind-radio kbd {
+#flight {
+  --edge: #e5f0d82e;
+  --pine: #10231ef2;
+  --mute: #c2d2c8;
+  --pad: clamp(15px, 3.2vw, 64px);
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(2.9dvh, env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
+    max(2.8dvh, env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+  gap: 12px;
+  color: #f8f4e7;
+  background:
+    linear-gradient(180deg, #081610b8, transparent 24%),
+    linear-gradient(0deg, #061612fa 3%, #091b16e8 15%, transparent 39%),
+    linear-gradient(90deg, #0616118f, transparent 42%);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+}
+#flight.running {
+  background: none;
+}
+#flight.clean,
+#flight.running :is(.flight-head, .flight-index, .flight-bottom),
+#flight:not(.running) :is(#f-touch, #f-coach, #f-pause) {
+  display: none;
+}
+#flight .telemetry {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(100%);
+}
+#flight button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 13px;
+  font-size: 13px;
+  color: #fff9ed;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+  background: #10231ee0;
+}
+#flight button:disabled {
+  cursor: default;
+  color: var(--mute);
+}
+#flight button:not(:disabled):hover {
+  background: #38574c;
+}
+#flight button:focus-visible {
+  outline: 2px solid var(--gold, #f2c27a);
+  outline-offset: -2px;
+}
+#flight button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+}
+#flight kbd {
+  font:
+    12px/1.35 Consolas,
+    monospace;
+  border-radius: 3px;
+  border: 1px solid #e5f0d83d;
+  padding: 0 4px;
+  color: var(--mute);
+}
+#flight .flight-head,
+#flight .flight-tools,
+#flight #f-options,
+#flight .flight-rig,
+#flight .f-score,
+#flight .f-overview,
+#flight .pad-row,
+#flight .run-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#flight .flight-head {
+  z-index: 1;
+  flex: none;
+  position: relative;
+}
+#flight .flight-rig {
+  gap: 12px;
+  margin: 0 12px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  text-shadow: 0 1px 5px #050d09;
+}
+#flight .flight-rig strong {
+  letter-spacing: 2px;
+  font:
+    600 17px/1.4 Consolas,
+    monospace;
+}
+#flight #f-rig {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#flight .flight-tools {
+  margin-left: auto;
+  flex: none;
+}
+#flight .f-short,
+#flight[data-phase='ready'] :is(#restart, #flight-time),
+#flight[data-phase='finished'] #restart {
+  display: none;
+}
+#flight #f-options button {
+  justify-content: space-between;
+  background: none;
+  border: 0;
+}
+#flight #f-options button:hover {
+  background: #354c42;
+}
+#flight #f-options #aspect {
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+}
+#flight #next-race kbd,
+#flight #start kbd {
+  color: inherit;
+  border-color: #14282055;
+  font-size: 13px;
+}
+
+#flight #best:empty {
+  display: none;
+}
+#flight .f-score {
+  flex-wrap: wrap;
+}
+
+#flight .flight-index {
+  width: clamp(270px, 23vw, 340px);
+  min-height: 0;
+  padding: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--pine);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #6d8a78 transparent;
+  pointer-events: auto;
+}
+#flight .f-overview {
+  color: var(--mute);
+  justify-content: space-between;
+  padding: 6px 10px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+#flight #f-count {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+#flight .race-row button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: clamp(35px, 5.5vh, 55px);
+  padding: 6px 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  font-size: 14px;
+}
+#flight .race-row b {
+  color: #bbcbc0;
+  font:
+    13px Consolas,
+    monospace;
+}
+#flight .race-row small {
+  color: #bdcbc4;
+  font-size: 12px;
+}
+#flight .race-row button[data-race='-1'] {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+}
+#flight .race-row .f-complete small {
+  color: #a4e2be;
   font:
     12px Consolas,
     monospace;
-  border: 1px solid #a4bfac55;
-  padding: 0 4px;
-  border-radius: 4px;
 }
-@media (max-width: 920px) {
-  #bind-radio kbd {
-    display: none;
-  }
-  #flight header {
-    flex-wrap: wrap;
-  }
-  #flight header nav {
-    flex-wrap: wrap;
-    gap: 3px;
-  }
-  #flight header button {
-    padding: 5px 7px;
-    font-size: 12px;
-  }
+#flight .race-row [aria-pressed='true'] {
+  background: #ecb96723;
+  color: var(--gold, #f2c27a);
+  box-shadow: inset 3px 0 var(--gold, #f2c27a);
+  font-weight: 600;
 }
-
-#flight .race-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+#flight .race-row [aria-pressed='true'] :is(b, small) {
+  color: inherit;
 }
-#flight .race-row [data-race='-1'] {
-  grid-area: 1/4/3/5;
-  align-self: stretch;
-  border-left: 1px solid #d3fff02b;
+#flight .flight-bottom {
+  flex: none;
 }
-#flight .race-row button {
-  padding: 6px 10px;
-  white-space: nowrap;
+#flight .standby {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+}
+#flight .f-brief {
+  text-shadow: 0 1px 5px #04100e;
+}
+#flight .f-score {
+  gap: 14px;
+  font-size: 13px;
+  color: #e9eee0;
+}
+#flight #f-phase {
+  color: var(--gold, #f2c27a);
+  letter-spacing: 1px;
+}
+#flight[data-phase='finished'] #f-phase {
+  color: #acf2c6;
+}
+#flight[data-phase='crashed'] #f-phase {
+  color: #ffaf98;
+}
+#flight #f-title {
+  font-family: var(--serif, serif);
+  font-size: clamp(24px, 2.55vw, 42px);
+  line-height: 1.32;
+  font-weight: 600;
+  letter-spacing: 2px;
+  margin: 4px 0;
+}
+#flight .track-line {
+  display: flex;
+  gap: 3px;
+  width: min(268px, 100%);
+  height: 4px;
+  margin: 8px 0;
+}
+#flight .track-line i {
+  flex: 1;
+  background: #d9ede455;
+}
+#flight .track-line .passed {
+  background: #96e1b3;
+}
+#flight .track-line .target {
+  background: var(--gold, #f2c27a);
+}
+#flight #f-desc {
+  font-size: 13px;
+  color: #d1ded6;
+}
+#flight #f-tip {
+  margin-top: 4px;
+  font-weight: 500;
+  font-size: 15px;
 }
 #flight .pad-row {
   flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
 }
-@media (max-width: 640px) {
+#flight .pad-row button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+#flight .pad-row [aria-pressed='true'] {
+  color: var(--gold, #f2c27a);
+  border-color: var(--gold, #f2c27a);
+}
+#flight .flight-msg {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--gold, #f2c27a);
+}
+#flight .run-row {
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}
+#flight .run-row button {
+  min-height: 46px;
+  font-size: 14px;
+}
+#flight[data-phase='finished'] .run-row #start {
+  background: #10231ee0;
+  color: var(--ivory, #fff7df);
+  font-size: 14px;
+  font-weight: 500;
+}
+#flight[data-phase='finished'] .run-row #start:hover {
+  background: #38574c;
+}
+#flight[data-phase='finished'] #start kbd {
+  border-color: var(--edge);
+}
+#flight .run-row #next-race,
+#flight .run-row #start {
+  color: #18291d;
+  background: var(--gold, #f2c27a);
+  font-size: 16px;
+  font-weight: 650;
+  gap: 12px;
+  padding: 8px 23px;
+}
+#flight .run-row #next-race:hover,
+#flight .run-row #start:hover {
+  background: #ffe6ac;
+}
+#flight .run-row #next-race:focus-visible,
+#flight:not([data-phase='finished']) .run-row #start:focus-visible {
+  outline-color: #132721;
+  outline-offset: -4px;
+}
+
+#flight #source:disabled {
+  border-color: transparent;
+  background: none;
+}
+#flight #f-help {
+  border-top: 1px solid var(--edge);
+  color: var(--mute);
+  font-size: 13px;
+  margin-top: 14px;
+  padding-top: 10px;
+}
+#flight #f-coach {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 52vw;
+  background: #081914d8;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: #fff8df;
+  font-size: 14px;
+  padding: 6px 14px;
+}
+#flight.navigation #f-coach {
+  top: 19%;
+}
+#flight #f-pause {
+  display: none;
+  position: absolute;
+  top: 20%;
+  right: 3.5%;
+  min-height: 34px;
+  background: #0d2019a6;
+}
+#flight .f-stick {
+  position: absolute;
+  bottom: 22%;
+  width: clamp(100px, min(31vw, 30dvh), 150px);
+  aspect-ratio: 1;
+  border: 1px solid #fff8e29e;
+  border-radius: 50%;
+  background:
+    linear-gradient(#fffc, #fff6) center / 1px 72% no-repeat,
+    linear-gradient(#fff6, #fff6) center / 72% 1px no-repeat,
+    #0f1f1c45;
+  pointer-events: auto;
+  touch-action: none;
+}
+#flight #f-left {
+  left: 5%;
+}
+#flight #f-right {
+  right: 5%;
+}
+#flight .f-stick i {
+  position: absolute;
+  inset: 36%;
+  background: #ffe3acdc;
+  box-shadow: 0 1px 4px #132a22aa;
+  border-radius: 50%;
+}
+#flight .f-stick span {
+  position: absolute;
+  left: 0;
+  top: -24px;
+  width: 100%;
+  color: #fff9ef;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow:
+    0 1px 2px #091911,
+    0 0 5px #091911;
+}
+@media (any-pointer: coarse) {
+  #flight kbd {
+    display: none;
+  }
+  #flight #f-pause {
+    display: inline-flex;
+  }
+}
+#flight #f-options {
+  position: absolute;
+  pointer-events: auto;
+  right: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  grid-template-columns: 1fr;
+  min-width: 160px;
+  padding: 6px;
+  background: #10231f;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+#flight #f-more[aria-expanded='false'] + #f-options {
+  display: none;
+}
+@media (max-width: 850px) {
+  #flight button {
+    padding: 6px 9px;
+  }
+  #flight .flight-rig {
+    margin: 0 5px;
+  }
+  #flight .run-row {
+    max-width: 238px;
+  }
+  #flight #f-tip {
+    font-size: 14px;
+  }
+}
+@media (max-width: 670px) {
+  #flight {
+    --pad: 12px;
+    justify-content: start;
+    gap: 10px;
+    background:
+      linear-gradient(180deg, #071e18ec, transparent 40%),
+      linear-gradient(0deg, #071b14 8%, #091c17f2 26%, transparent 48%);
+  }
+  #flight .f-short {
+    display: inline;
+  }
+  #flight .flight-rig,
+  #flight .f-long,
+  #flight kbd,
+  #flight #configure svg {
+    display: none;
+  }
+  #flight #configure,
+  #flight button {
+    font-size: 12px;
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  #flight .flight-tools {
+    gap: 4px;
+  }
+  #flight #f-more svg {
+    width: 12px;
+  }
+  #flight .flight-index {
+    position: relative;
+    width: 100%;
+    padding: 6px;
+  }
+  #flight .f-overview {
+    justify-content: start;
+    padding: 3px 5px 8px;
+    gap: 10px;
+  }
   #flight .race-row {
-    gap: 3px;
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  #flight .race-row [data-race='-1'] {
-    grid-area: 3/1/4/-1;
-  }
   #flight .race-row button {
-    padding: 5px 2px;
-    letter-spacing: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 1px 4px;
+    padding: 4px 5px;
+    min-height: 48px;
     font-size: 11px;
   }
   #flight .race-row b {
-    margin-right: 3px;
     font-size: 10px;
   }
-  #flight .standby {
-    width: 96vw;
-    padding: 7px;
+  #flight .race-row small {
+    grid-column: 2;
+    font-size: 10px;
   }
-  #flight .pad-row button {
-    padding: 4px 6px;
+  #flight .race-row button[data-race='-1'] {
+    position: absolute;
+    right: 6px;
+    top: 2px;
+    width: auto;
+    border: 0;
+    margin: 0;
+    min-height: 30px;
   }
-  #flight .track-line {
-    padding: 0 4px;
-    gap: 4px;
-  }
-  #flight #f-help {
+  #flight .race-row button[data-race='-1'] small {
     display: none;
   }
-}
-@media (max-height: 505px) {
-  #flight .race-row button {
-    padding: 3px 6px;
-  }
-  #flight .race-row {
-    gap: 2px;
+  #flight .flight-bottom {
+    margin-top: auto;
   }
   #flight .standby {
+    display: block;
+  }
+  #flight .f-score {
+    gap: 9px;
+    font-size: 12px;
+  }
+  #flight #f-title {
+    font-size: 23px;
+  }
+  #flight .track-line {
+    margin: 5px 0;
+  }
+  #flight #f-desc {
+    font-size: 12px;
+  }
+  #flight #f-tip {
+    font-size: 13px;
+  }
+  #flight .run-row {
+    margin-top: 10px;
+    max-width: none;
     gap: 4px;
+  }
+  #flight .run-row button {
+    padding: 5px 8px;
+    min-height: 40px;
+    font-size: 12px;
+  }
+  #flight .run-row #source {
+    margin-right: auto;
+  }
+  #flight .run-row #next-race,
+  #flight .run-row #start {
+    padding: 6px 13px;
+    font-size: 14px;
+  }
+  #flight #f-help {
+    margin-top: 7px;
+    padding-top: 6px;
+    font-size: 11px;
+  }
+  #flight #f-coach {
+    top: 19%;
+    max-width: 70%;
+    padding: 5px;
+    font-size: 12px;
+  }
+  #flight #f-pause {
+    top: 26%;
+  }
+}
+@media (max-width: 379px) {
+  #flight {
+    --pad: 8px;
+  }
+  #flight #back svg,
+  #flight #f-more svg {
+    display: none;
+  }
+  #flight .race-row button:not([data-race='-1']) b {
+    display: none;
+  }
+  #flight .race-row button:not([data-race='-1']) {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  #flight .race-row small {
+    grid-column: 1;
+  }
+}
+@media (max-height: 640px) {
+  #flight {
+    gap: 6px;
+    padding-block: 8px;
+  }
+  #flight #f-title {
+    font-size: 21px;
+  }
+  #flight .f-score,
+  #flight #f-desc,
+  #flight #f-tip,
+  #flight .flight-msg {
+    font-size: 12px;
+  }
+  #flight .track-line {
+    margin: 4px 0;
+  }
+  #flight .race-row button {
+    min-height: 32px;
+    padding-block: 3px;
+    font-size: 12px;
+  }
+  #flight #f-help {
+    margin-top: 6px;
+    padding-top: 4px;
+    font-size: 11px;
+  }
+  #flight .flight-bottom {
+    background: linear-gradient(transparent, #081d16cf 22%);
+  }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  #flight:not(.running) {
+    display: grid;
+    grid-template-columns: minmax(190px, 30%) 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px 18px;
+    background:
+      linear-gradient(0deg, #061511f5 12%, transparent 64%),
+      linear-gradient(90deg, #071a17d6, transparent 50%);
+    --pad: 14px;
+  }
+  #flight .flight-head {
+    grid-column: 1/-1;
+  }
+  #flight .flight-rig {
+    display: none;
+  }
+  #flight .flight-index {
+    width: auto;
+    align-self: end;
+    max-height: 100%;
+    padding: 4px;
+  }
+  #flight .race-row {
+    display: block;
+  }
+  #flight .race-row button {
+    grid-template-columns: 18px 1fr auto;
+    min-height: 30px;
+  }
+  #flight .race-row small {
+    grid-column: 3;
+  }
+  #flight .race-row button[data-race='-1'] {
+    position: static;
+    width: 100%;
+    margin: 0;
+  }
+  #flight .f-overview {
+    padding: 1px 7px 5px;
+    font-size: 11px;
+  }
+  #flight .flight-bottom {
+    align-self: end;
+    max-height: 100%;
+    padding: 6px;
+    overflow: auto;
+    pointer-events: auto;
+    background: #0b211bd6;
+    border-radius: 5px;
+  }
+  #flight .standby {
+    display: block;
+  }
+  #flight .run-row {
+    max-width: none;
+    margin-top: 6px;
+  }
+  #flight .run-row button,
+  #flight .run-row #next-race,
+  #flight .run-row #start {
+    min-height: 34px;
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  #flight .run-row #source {
+    margin-right: auto;
+  }
+  #flight #f-coach {
+    font-size: 12px;
+    padding: 3px 9px;
+    top: 1%;
+  }
+  #flight.navigation #f-coach {
+    top: 19%;
+  }
+}
+@media (max-height: 500px) and (max-width: 559px) {
+  #flight:not(.running) {
+    overflow: auto;
+    pointer-events: auto;
+    background: #081e17d6;
+  }
+  #flight .flight-index {
+    flex: none;
   }
 }

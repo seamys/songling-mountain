@@ -153,12 +153,13 @@ export function readouts(d, s) {
     } else center(14, 'SLNG');
   }
   if (s.count > 0) center(5, String(Math.ceil(s.count)));
-  else if (s.ready) center(5, 'THROTTLE LOW');
+  else if (s.ready) center(5, s.rc ? 'HALF THROTTLE' : 'THROTTLE LOW');
   else if (s.minimal !== 2) {
     if (cell < 3.5 && floor(d.elapsed * 3) % 2 === 0) center(10, 'LOW BATTERY');
     else if (s.notice === 'MISSED') center(10, 'MISSED');
     else if (s.hint) center(10, s.hint);
     else if (s.notice === 'GO!') center(5, 'GO');
+    else if (s.notice === 'GATE +1') center(5, s.notice);
   }
   return rows;
 }

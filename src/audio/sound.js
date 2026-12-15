@@ -1,7 +1,8 @@
 // Local synthesis in real time. No player input means no AudioContext.
 export function createSound() {
   let ac, bus, air, airTone, wind, motor, dry, tread, low, voices, reverb;
-  let enabled = true,
+  let level = 0.63,
+    enabled = true,
     audible = false,
     ambientTimer = 0,
     chirpTimer = 0;
@@ -124,7 +125,7 @@ export function createSound() {
     if (ac.state !== 'running') ac.resume().catch(() => {});
     if (audible) return;
     audible = true;
-    target(bus.gain, 0.63, 0.055);
+    target(bus.gain, level, 0.055);
     gust();
     song(true);
     lastMotor = -1;
@@ -145,6 +146,15 @@ export function createSound() {
     }
     synchronize();
     return true;
+  }
+  function volume(percent) {
+    level = (0.7875 * percent) / 100;
+    enabled = level > 0;
+    if (!enabled) silence();
+    else if (ac) {
+      synchronize();
+      if (audible) target(bus.gain, level, 0.055);
+    }
   }
   function toggle() {
     enabled = !enabled;
@@ -339,5 +349,5 @@ export function createSound() {
       )
     );
   }
-  return { unlock, toggle, step, door, engine, rest, rotors, race };
+  return { unlock, volume, toggle, step, door, engine, rest, rotors, race };
 }

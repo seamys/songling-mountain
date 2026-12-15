@@ -1,4 +1,5 @@
-import { findAircraft } from './aircraft.js';
+import { createBriefing, coaching, put } from './briefing.js';
+import { touchInput } from './touch-input.js';
 import { createBindings } from './bindings.js';
 import { createSettings } from './settings.js';
 import { normalizeProfile, packVoltage } from './profile.js';
@@ -6,15 +7,12 @@ import { createRadio } from './radio.js';
 import { quad, pads } from './quad.js';
 import { createCourse, courses } from './gates.js';
 import { Race } from './race.js';
-import { makeOSD, two, raceTime } from './osd.js';
+import { makeOSD, two } from './osd.js';
 import { clamp, smooth } from '../world/land.js';
 
 const { abs, round, sin, exp } = Math;
 const labels = ['清晰图传', '模拟图传', '强干扰'];
 const notices = { go: 'GO!', gate: 'GATE +1', miss: 'MISSED' };
-const put = (node, s) => {
-  if (node.textContent !== s) node.textContent = s;
-};
 function stored(key, fallback) {
   try {
     return localStorage.getItem('songling.fpv.' + key) ?? fallback;
@@ -30,7 +28,18 @@ function persist(key, value) {
     return false;
   }
 }
-export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, car, solidAt, leave }) {
+export function createFlight({
+  scene,
+  canvas,
+  camera,
+  audio,
+  sample,
+  nearTrees,
+  car,
+  solidAt,
+  leave,
+  onProgress
+}) {
   const model = quad(sample, nearTrees, car, solidAt),
     radio = createRadio(),
     course = createCourse(scene);
@@ -52,60 +61,26 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     mode: clamp(Number(stored('video', 1)) || 0, 0, 2),
     noise: 0,
     time: 0,
-    osd: osd.canvas
+    osd: null
   };
   let pal = stored('aspect', 'wide') === 'pal';
-  const hud = document.createElement('section');
-  hud.id = 'flight';
-  hud.hidden = true;
-  hud.innerHTML = `
-   <header>
-     <div class="id"><i></i> FPV <small id="flight-time"></small></div>
-     <nav aria-label="飞行设置">
-       <button id="configure" title="P 机体设置" aria-keyshortcuts="P" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M1 5H6M10 5H19M1 14H11M15 14H19"/><circle cx="8" cy="5" r="2.3"/><circle cx="13" cy="14" r="2.3"/></svg>机体设置 <kbd>P</kbd></button>
-       <button id="aspect" title="F 切换画幅"></button>
-       <button id="picture" title="B 图传效果"></button>
-       <button id="style" title="T 切换自稳与 Acro"></button>
-       <button id="device" title="J 遥控器校准">遥控器</button>
-       <button id="bind-radio" title="K 遥控器按键" aria-keyshortcuts="K" aria-haspopup="dialog">按键 <kbd>K</kbd></button>
-       <button id="back" title="Esc 返回人物">退出飞行</button>
-     </nav>
-   </header>
-   <div class="telemetry" role="status" aria-label="飞行数据">
-     <span id="hdg"></span><span id="velocity"></span><span id="agl"></span><span id="range"></span>
-     <span id="power"></span><span id="lap"></span><span id="uptilt"></span>
-   </div>
-   <div class="flight-bottom">
-    <div class="flight-msg" role="status"></div>
-    <div class="standby">
-      <div class="race-row">
-       ${courses.map((c, i) => '<button data-race="' + i + '"><b>' + two(i + 1) + '</b>' + c.name + '</button>').join('')}
-       <button data-race="-1">自由飞行</button>
-      </div>
-      <div class="track-line"><span id="f-desc"></span><span id="best"></span></div>
-      <div class="pad-row"><small>起飞点</small>${pads.map(([n], i) => '<button data-pad="' + i + '">' + n + '</button>').join('')}</div>
-      <div class="run-row"><button id="source"></button><button id="start"></button><button id="restart">复位 R</button><button id="next-race" hidden>下一关 N</button></div>
-    </div>
-    <p id="f-help"></p>
-   </div>`;
-  document.body.appendChild(hud);
-  const refs = new Map([...hud.querySelectorAll('[id]')].map((node) => [node.id, node]));
-  const el = (id) => refs.get(id);
+  const { hud, el, levels, buttons, selection, records, preflight, disclosure } = createBriefing();
+  const touch = touchInput(el);
   const launch = el('start'),
     source = el('source'),
-    device = el('device'),
-    message = hud.querySelector('.flight-msg');
-  const buttons = [...hud.querySelectorAll('[data-pad]')],
-    levels = [...hud.querySelectorAll('[data-race]')];
+    device = el('device');
   const keys = new Set(),
-    clear = () => keys.clear();
+    clear = () => {
+      keys.clear();
+      touch.clear();
+    };
   const keyboard = {},
-    axis = (a, b) => +keys.has(a) - +keys.has(b);
+    axis = (a, b, channel) => clamp(+keys.has(a) - +keys.has(b) + touch.input[channel], -1, 1);
   function keyboardInput() {
-    keyboard.pitch = axis('w', 's');
-    keyboard.roll = axis('d', 'a');
-    keyboard.yaw = axis('e', 'q');
-    keyboard.throttle = 0.5 + 0.5 * axis('shift', 'c');
+    keyboard.pitch = axis('w', 's', 'pitch');
+    keyboard.roll = axis('d', 'a', 'roll');
+    keyboard.yaw = axis('e', 'q', 'yaw');
+    keyboard.throttle = 0.5 + 0.5 * axis('shift', 'c', 'throttle');
     return keyboard;
   }
   let active = false,
@@ -139,6 +114,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     clear();
     audio.rotors(0, false);
     instructions = why;
+    video.osd = null;
     hud.classList.remove('running');
   }
   function pause(why = '') {
@@ -148,14 +124,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   function showSelection() {
     stopFeedback();
     staticBurst = 0;
-    const { level } = race;
-    levels.forEach((b) =>
-      b.setAttribute('aria-pressed', Number(b.dataset.race) === level ? 'true' : 'false')
-    );
-    buttons.forEach((b, j) => b.setAttribute('aria-pressed', j === model.pad ? 'true' : 'false'));
-    hud.querySelector('.pad-row').hidden = level >= 0;
-    hud.querySelector('.track-line').hidden = level < 0;
-    if (level >= 0) put(el('f-desc'), courses[level].desc);
+    selection(race, model.pad);
     canvas.focus();
   }
   function reset(index) {
@@ -169,7 +138,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     if (race.next()) showSelection();
   }
   function frameSize() {
-    el('aspect').textContent = pal ? '4:3  F' : '宽屏  F';
+    el('f-aspect').textContent = pal ? '画幅 4:3' : '画幅 宽屏';
     document.body.classList.toggle('pal', active && pal);
     window.dispatchEvent?.(new Event('resize'));
   }
@@ -217,13 +186,10 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     if (panel?.active || radio.configuring || bindings.active) return;
     pause();
     hud.classList.add('tuning');
-    video.osd = null;
     panel ??= createSettings({
       preview: (draft) => model.configure(draft),
       finish: (value, save, hardware, extras) => {
         hud.classList.remove('tuning');
-        video.osd = osd.canvas;
-        nextDisplay = 0;
         profile = value;
         model.configure(profile);
         if (hardware) race.configure(profile);
@@ -261,25 +227,29 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   }
   function toggle() {
     if (race.flying) {
-      pause('已暂停');
+      pause();
       return;
     }
-    if (race.crash || race.finish) staticBurst = 0;
     const blocked = race.start(rc ? radio.poll() : null);
     if (blocked) {
-      instructions = blocked === 'throttle' ? '请先将油门收到底' : '请先连接并校准遥控器';
+      instructions = blocked === 'throttle' ? '' : '请先连接并校准遥控器';
       return;
     }
     clear();
+    staticBurst = 0;
     instructions = '';
     audio.unlock();
     canvas.focus();
+    disclosure();
+    video.osd = osd.canvas;
+    nextDisplay = 0;
     hud.classList.add('running');
   }
   function refreshDevice(s) {
     if (race.flying && rc && (!s.ready || lastName !== s.name)) pause('遥控器连接中断，飞行已暂停');
-    const { flying, finish, crash, elapsed, level } = race;
-    if (!s.connected && lastName && rc) rc = false;
+    const { flying } = race;
+    // An invalidated mapping must not strand the player on a disabled source.
+    if (!s.ready) rc = false;
     if (!flying && s.ready && !preferKeys && (!lastReady || lastName !== s.name || wasPanel)) {
       rc = true;
       instructions = '';
@@ -287,37 +257,31 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     lastName = s.name;
     lastReady = s.ready;
     if (!flying) {
-      source.disabled = !s.ready;
+      if (source.disabled !== !s.ready) source.disabled = !s.ready;
       put(
         source,
-        rc ? (/pocket/i.test(s.name) ? 'Pocket 遥控器 ⇄' : '遥控器 ⇄') : s.ready ? '键盘 ⇄' : '键盘'
+        rc
+          ? /pocket/i.test(s.name)
+            ? 'Pocket 遥控器 ⇄'
+            : '遥控器 ⇄'
+          : (touch.enabled ? '触屏' : '键盘') + (s.ready ? ' ⇄' : '')
       );
-      source.title = s.ready ? '切换键盘和遥控器输入' : '连接遥控器并保存校准后可切换';
-      put(
-        launch,
-        (finish
-          ? '再飞一次'
-          : crash
-            ? '重新试飞'
-            : elapsed
-              ? '继续飞行'
-              : level < 0
-                ? '开始飞行'
-                : '开始计时') + '　空格'
-      );
-      put(device, rc ? '● 遥控器' : s.connected && !s.ready ? '校准遥控器' : '遥控器');
-      device.title = s.connected ? s.name + ' · J 校准' : 'USB Joystick · J 校准';
+      const title = s.ready ? '切换控制方式' : '连接遥控器并保存校准后可切换';
+      if (source.title !== title) source.title = title;
+      put(el('f-device'), rc ? '● 遥控器校准' : '遥控器校准');
+      const deviceTitle = s.connected ? s.name + ' · J 校准' : 'USB Joystick · J 校准';
+      if (device.title !== deviceTitle) device.title = deviceTitle;
     }
   }
   function display(d, s) {
-    const { level, track, flying, waiting, finish, crash, notice, count, mah, newBest, best } = race;
+    const { track, flying, waiting, finish, notice, count, mah } = race;
     d.elapsed = race.elapsed;
     const { angle, elapsed, thrust, roll, height, dist, heading, speed, tilt } = d;
     const throttle = rc ? s.throttle : thrust;
     const mode = angle ? 'ANGLE' : 'ACRO';
-    put(el('style'), angle ? '自稳  ANGLE' : '手动  ACRO');
-    put(el('picture'), labels[video.mode] + '  B');
-    put(el('flight-time'), two(elapsed / 60) + ':' + two(elapsed % 60));
+    put(el('f-mode'), angle ? '自稳  ANGLE' : '手动  ACRO');
+    put(el('f-picture'), labels[video.mode]);
+    if (flying) put(el('flight-time'), two(elapsed / 60) + ':' + two(elapsed % 60));
     put(el('velocity'), round(speed) + ' km/h');
     put(el('agl'), height.toFixed(1) + ' m');
     put(el('range'), dist.toFixed(1) + ' m');
@@ -345,7 +309,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
           : '';
     // PAL field cadence for the telemetry layer. Camera input, physics and
     // signal interference remain independent and run every animation frame.
-    if (video.time >= nextDisplay) {
+    if (flying && video.time >= nextDisplay) {
       nextDisplay = video.time + 1 / 50;
       video.revision++;
       osd.draw(d, {
@@ -366,39 +330,20 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
         minimal
       });
     }
-    if (flying) return;
-    el('next-race').hidden = !finish;
-    put(el('next-race'), level === courses.length - 1 ? '返回首关 N' : '下一关 N');
-    put(el('best'), best ? '最佳 ' + raceTime(best) : '');
-    let msg = finish
-      ? (newBest ? '刷新纪录  ' : '完赛  ') + raceTime(elapsed)
-      : crash
-        ? crash + '，按 R 复位'
-        : instructions;
-    if (!msg && s.lowRequired) msg = '已找到校准记录，请收低油门以启用遥控器';
-    if (!msg && s.connected && !s.ready) msg = '检测到摇杆，请打开「校准遥控器」';
-    if (!msg && rc) msg = s.throttle > 0.08 ? '油门收到底再开始' : '遥控器就绪 · 推至半杆悬停';
-    if (!msg && level < 0) msg = '选择起飞点，或连接 USB 遥控器后拨杆';
-    put(message, msg);
-    message.hidden = !msg;
-    const aircraft = findAircraft(profile.aircraft);
-    const help = rc
-      ? (bindings.summary || 'J 校准') + '　K 按键'
-      : 'W/S 俯仰　A/D 横滚　Q/E 偏航　Shift/C 升降';
-    put(
-      el('f-help'),
-      (aircraft ? aircraft.brand + ' ' + aircraft.name + '  ' : '') +
-        profile.size +
-        '″ / ' +
-        profile.cells +
-        'S / ' +
-        profile.capacity +
-        ' mAh　·　' +
-        help +
-        '　滚轮仰角 ' +
-        tilt +
-        '°　P 设置　空格暂停　H 仪表'
-    );
+    if (flying) {
+      const coach = el('f-coach');
+      const cue = coaching(race, track, angle, rc, touch.enabled, minimal);
+      put(coach, cue);
+      if (coach.hidden !== !cue) coach.hidden = !cue;
+      if (el('f-touch').hidden !== (rc || !touch.enabled)) el('f-touch').hidden = rc || !touch.enabled;
+      hud.classList.toggle('navigation', minimal === 1);
+      return;
+    }
+    let msg = instructions;
+    if (!msg && s.lowRequired) msg = '遥控器已连接，请收低油门以启用。';
+    if (!msg && s.connected && !s.ready) msg = '检测到摇杆，请打开「遥控器校准」或按 J。';
+    if (!msg && rc && s.throttle > 0.08) msg = '请先将油门拉到最低。';
+    preflight(race, track, profile, angle, rc, touch.enabled, msg, rc ? bindings.summary : '');
   }
   function adjustTilt(delta) {
     profile = { ...profile, tilt: model.adjust(delta) };
@@ -462,6 +407,11 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
         audio.rotors(input.throttle, true);
       }
       if (cue) audio.race(cue);
+      if (cue === 'gate' || cue === 'finish') onProgress?.('gate');
+      if (cue === 'finish') {
+        records(race);
+        onProgress?.('finish');
+      }
     }
     display(model.render(camera), s);
   }
@@ -473,10 +423,18 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
       e.preventDefault();
       return;
     }
-    if (radio.configuring || k === 'tab' || (e.target.tagName === 'BUTTON' && k === 'enter')) return;
+    if (
+      radio.configuring ||
+      k === 'tab' ||
+      (e.target.tagName === 'BUTTON' && (k === 'enter' || k === ' '))
+    )
+      return;
     e.preventDefault();
     if (!e.repeat) {
-      if (k === 'g' || k === 'escape') exit();
+      if (k === 'escape' && el('f-more').getAttribute('aria-expanded') === 'true') {
+        disclosure();
+        el('f-more').focus();
+      } else if (k === 'g' || k === 'escape') exit();
       else if (k === ' ') toggle();
       else if (k === 'r') reset();
       else if (k === 'n') next();
@@ -503,6 +461,10 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   el('next-race').onclick = next;
   el('back').onclick = exit;
   launch.onclick = toggle;
+  el('f-pause').onclick = () => {
+    pause();
+    canvas.focus();
+  };
   source.onclick = () => {
     if (radio.poll().ready) {
       rc = !rc;
@@ -514,7 +476,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   function loseFocus() {
     bindings.reset();
     if (panel?.active) panel.control(null, performance.now());
-    if (race.flying) pause('已暂停');
+    if (race.flying) pause();
   }
   window.addEventListener('blur', loseFocus);
   document.addEventListener('visibilitychange', () => {
@@ -523,6 +485,9 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   return {
     get active() {
       return active;
+    },
+    get guide() {
+      return { level: race.level, phase: race.phase, passed: race.track?.passed ?? 0 };
     },
     get video() {
       return active ? video : null;

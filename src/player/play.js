@@ -1,3 +1,7 @@
+import { createJourney, stamps } from './journey.js';
+import { preferences } from './preferences.js';
+import { createBasecamp } from '../ui/basecamp.js';
+import { objective } from '../ui/objective.js';
 import * as T from 'three';
 import { portals } from '../villa/house.js';
 import { clamp, smooth } from '../world/land.js';
@@ -37,6 +41,7 @@ export function play({
   reframe,
   redrawShadow,
   photo,
+  quality = () => {},
   manualTick = false
 }) {
   const actor = createPerson(),
@@ -84,7 +89,7 @@ export function play({
     turnStep = 0,
     phase = 0,
     swivel = 0,
-    journey = null,
+    approachPath = null,
     seatLocal = null,
     parkLevel = 0,
     seatYaw = 0,
@@ -109,9 +114,10 @@ export function play({
     nub = $('nub');
   let first = false,
     face = 0;
-  function changeView() {
+  function changeView(save = true) {
     if (!enabled || !plan.hidden) return;
     first = !first;
+    if (save) prefs.save({ ...prefs.value, first });
     eyes.clear();
     actor.firstPerson(first);
     $('pov').querySelector('span').innerText = first ? '第三人称' : '第一人称';
@@ -123,7 +129,120 @@ export function play({
     canvas.focus();
   }
 
+  let flashTimer = 0,
+    completed = false;
+  function flash(label) {
+    const note = $('journey-flash');
+    note.textContent = label;
+    note.hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      note.hidden = true;
+    }, 3100);
+  }
+  const prefs = preferences();
+  const entrance = doors.find((d) => d.name === '入户门');
+  const journey = createJourney({
+    onChange({ stamp, completed: finished }) {
+      if (finished) {
+        completed = true;
+        flash(
+          matchMedia('(pointer: coarse)').matches
+            ? '旅程完成 · 暂停后可退出飞行查看手记'
+            : '旅程完成 · 按 Esc 退出飞行查看手记'
+        );
+      } else if (stamp && !flight.active) flash('获得印章　·　' + stamps.find((s) => s[0] === stamp)[1]);
+    }
+  });
+  function stopGuide() {
+    journey.stop();
+    $('objective').hidden = true;
+    toast('已收起引导，可在菜单中继续');
+    canvas.focus();
+  }
+  const showGoal = objective(journey, toggleMap, fly, stopGuide);
+  const base = createBasecamp({
+    journey,
+    prefs,
+    launch,
+    stopGuide,
+    apply: savePreferences,
+    previewSound() {
+      audio.unlock();
+      audio.race('count');
+    }
+  });
+  function applyPreferences(before) {
+    const next = prefs.value;
+    if (next.volume !== before?.volume) audio.volume(next.volume);
+    if (next.quality !== before?.quality) quality(next.quality);
+    document.body.classList.toggle('no-tips', !next.tips);
+    if (next.first !== first) changeView(false);
+  }
+  function savePreferences(next) {
+    const old = prefs.value;
+    const saved = prefs.save(next);
+    applyPreferences(old);
+    return saved;
+  }
+  function menu(tab = '', completion = false) {
+    if (base.open || flight.active || !plan.hidden) return;
+    clear();
+    audio.engine(0, false);
+    document.body.classList.remove('quiet');
+    base.show({ tab, completion, driving: mode === 'drive' });
+  }
+  function launch(action) {
+    clear();
+    last = 0;
+    audio.unlock();
+    canvas.focus();
+    if (action === 'tour') {
+      if (journey.active) return;
+      const place = journey.start();
+      if (place === 'flight') {
+        go('fire');
+        fly();
+      } else {
+        go(place);
+        // Recreate the prerequisite for the saved step through the ordinary
+        // animation. No position or vehicle state needs to be serialized.
+        const target = targetAction(mode, player, restSeat);
+        if (
+          (journey.step === 1 && target?.seat?.[0] === '炉边沙发') ||
+          (journey.step === 3 && target?.door === entrance && !entrance.open) ||
+          ([5, 6].includes(journey.step) && target?.type === 'car')
+        )
+          interact();
+      }
+      return;
+    }
+    if (action === 'resume') {
+      if (mode === 'drive') audio.engine(driving.speed, true);
+      return;
+    }
+    if (action === 'reset') {
+      reset();
+      return;
+    }
+    if (action === 'photo') {
+      openPhoto();
+      return;
+    }
+    if (action === 'flight') {
+      fly();
+      flight.select(0);
+      return;
+    }
+    go(action === 'explore' ? 'fire' : action);
+  }
+  function welcome() {
+    applyPreferences();
+    if (!/^#(?:explore|fpv(?:-[1-6])?|setup|radio|bindings)$/.test(location.hash))
+      base.show({ playing: false });
+  }
   const flight = createFlight({
+    onProgress: (event) => journey.event(event),
     scene,
     canvas,
     camera,
@@ -138,6 +257,11 @@ export function play({
       nextShadow = 0;
       chase.reset();
       if (mode === 'drive') audio.engine(driving.speed, true);
+      if (completed) {
+        completed = false;
+        $('journey-flash').hidden = true;
+        menu('journal', true);
+      }
     }
   });
   function fly() {
@@ -147,12 +271,16 @@ export function play({
     vehicle.cockpit(false, driving.steering, driving.speed);
     document.body.classList.remove('quiet');
     contacts.hide();
+    $('journey-flash').hidden = true;
     flight.enter();
+    if (journey.active && journey.step === 7) flight.select(0);
     redrawShadow();
   }
 
   function stepDrive(dt, fw, turn) {
-    if (driving.step(dt, fw, turn, down.has(' '))) toast('前方受阻，倒车转向');
+    const { x, z } = park;
+    if (driving.step(dt, fw, turn, down.has(' ') || down.has('brake'))) toast('前方受阻，倒车转向');
+    if (driving.speed > 0) journey.drive(hypot(park.x - x, park.z - z));
     audio.engine(driving.speed, true);
     if (turnDelay <= 0) yaw = rotate(yaw, driving.yaw, 1 - exp(-5.16 * dt));
   }
@@ -163,7 +291,11 @@ export function play({
     }
     const spot = carSpot();
     if (!spot) {
-      toast('驾驶侧空间不足，请挪车或按 R 返回车道');
+      toast(
+        matchMedia('(pointer:coarse)').matches
+          ? '驾驶侧空间不足，请挪车或在菜单中复位'
+          : '驾驶侧空间不足，请挪车或按 R 返回车道'
+      );
       return;
     }
     player.set(spot.stand[0], ground(...spot.stand), spot.stand[1]);
@@ -188,7 +320,7 @@ export function play({
     if (!seat) parkLevel = path.mark.parkLevel;
     oldView = yaw;
     stageYaw = path.mark.yaw;
-    journey = path;
+    approachPath = path;
     mode = 'approach';
     turnDelay = amount = 0;
     drift.set(0, 0, 0);
@@ -196,8 +328,8 @@ export function play({
     clear();
   }
   function beginAction() {
-    const { mark, seat } = journey;
-    journey = null;
+    const { mark, seat } = approachPath;
+    approachPath = null;
     pace = 0;
     heading = stageYaw;
     phase = 0;
@@ -221,7 +353,7 @@ export function play({
     aim = seatView(seat);
   }
   function moveToMark(dt) {
-    const q = journey,
+    const q = approachPath,
       rem = q.total - q.run;
     let wanted = stageYaw;
     if (rem > 0.002) {
@@ -274,6 +406,7 @@ export function play({
         return;
       }
       d.open = !d.open;
+      if (d === entrance && d.open) journey.event('door');
       audio.door(d.open);
       toast(d.name + (d.open ? '已打开' : '已关闭'));
     } else if (it.type === 'seat') approach(it.seat);
@@ -285,15 +418,11 @@ export function play({
     else stopDrive();
   }
   function updateUI() {
-    hud.update(
-      clock,
-      mode,
-      player,
-      driving,
-      first ? face : yaw,
-      targetAction(mode, player, restSeat),
-      restSeat
-    );
+    const choice = targetAction(mode, player, restSeat);
+    if (journey.active && journey.step === 2 && choice?.door === entrance && entrance.open)
+      journey.event('door');
+    showGoal(mode, choice, restSeat, driving, entrance, player);
+    hud.update(clock, mode, player, driving, first ? face : yaw, choice, restSeat);
   }
   function go(id) {
     const a = stops[id] || stops.fire;
@@ -301,7 +430,7 @@ export function play({
     eyes.clear();
     vehicle.setDoor(0);
     nextShadow = 0;
-    journey = null;
+    approachPath = null;
     phase = 0;
     drift.set(0, 0, 0);
     swivel = 0;
@@ -332,7 +461,7 @@ export function play({
     human.position.copy(player);
     human.rotation.y = yaw;
     enabled = true;
-    plan.hidden = true;
+    closeMap();
     notice.hidden = true;
     document.body.classList.add('play');
     document.body.classList.remove('quiet');
@@ -349,9 +478,31 @@ export function play({
   }
   function toggleMap() {
     clear();
-    plan.hidden = !plan.hidden;
-    if (!plan.hidden) updateUI();
+    if (!plan.hidden) {
+      plan.hidden = true;
+      closeMap();
+      return;
+    }
+    plan.dataset.goal = journey.goal || '';
+    plan.hidden = false;
+    $('playUI').inert = true;
+    audio.engine(0, false);
+    document.body.classList.remove('quiet');
+    updateUI();
+    (
+      plan.querySelector('.pl-stop.is-goal') ??
+      plan.querySelector('.pl-stop[aria-current="location"]') ??
+      plan.querySelector('.pl-stop')
+    )?.focus();
   }
+  function closeMap() {
+    plan.hidden = true;
+    $('playUI').inert = false;
+    last = 0;
+    if (mode === 'drive') audio.engine(driving.speed, true);
+    canvas.focus();
+  }
+  plan.addEventListener('planclose', closeMap);
   function suspend() {
     clear();
     enabled = false;
@@ -395,13 +546,10 @@ export function play({
   const yAt = (x, z) =>
     clamp(ground(player.x + ch * x + sh * z, player.z + ch * z - sh * x) - player.y, -0.21, 0.222);
   function advance(now) {
-    if (!enabled) return;
+    if (!enabled || base.open) return;
     let dt = last ? clamp((now - last) * 0.001, 0.0001, 0.083) : 0.016;
     last = now;
-    if (!plan.hidden) {
-      updateUI();
-      return;
-    }
+    if (!plan.hidden) return;
     if (document.hidden) return;
     if (flight.active) {
       flight.frame(dt);
@@ -451,6 +599,15 @@ export function play({
     for (let i = 0; i < n; i++)
       walkStep(player, (drift.x * dt) / n, (drift.z * dt) / n, ground, walkable);
     travel.subVectors(player, previous);
+    if (
+      journey.active &&
+      journey.step === 3 &&
+      entrance.t > 0.94 &&
+      previous.z >= entrance.z - 0.28 &&
+      player.z < entrance.z - 0.28 &&
+      abs(player.x - entrance.x) < 0.85
+    )
+      journey.event('inside');
     const speed = travel.length() / dt;
     if (speed > 0.022 || first) {
       const wanted = first ? yaw : atan2(travel.x, travel.z),
@@ -529,6 +686,7 @@ export function play({
       chase.blend(amount === 1 ? 6.74 : undefined);
       if (amount === 1) {
         mode = 'drive';
+        journey.board();
         yaw = driving.yaw;
         tilt = 0.328;
         driving.stop();
@@ -536,6 +694,7 @@ export function play({
         audio.engine(0, true);
       } else {
         mode = 'walk';
+        journey.event('exit');
         heading = stageYaw;
         yaw = first ? stageYaw : driving.yaw - 1.22;
         tilt = 0.195;
@@ -554,7 +713,10 @@ export function play({
     amount = clamp(
       amount + ((rising ? -1 : 1) * dt) / (sleeping ? (rising ? 3.13 : 3.28) : rising ? 1.385 : 1.614)
     );
-    if (amount >= 1) mode = 'rest';
+    if (amount >= 1 && mode !== 'rest') {
+      mode = 'rest';
+      journey.seated(name);
+    }
     if (turnDelay <= 0 && mode !== 'rest') {
       yaw = rotate(yaw, aim, 1 - exp(-3.323 * dt));
       tilt += ((sleeping ? 0.357 : 0.194) - tilt) * (1 - exp(-3.01 * dt));
@@ -574,6 +736,7 @@ export function play({
     const targetH = F.hip[1] + (sleeping ? 0.353 : 0.269);
     horizon += (targetH - horizon) * (1 - exp(-7.75 * dt));
     if (rising && amount === 0) {
+      if (name === '炉边沙发') journey.event('rise');
       restSeat = null;
       mode = 'walk';
       heading = stageYaw;
@@ -605,9 +768,22 @@ export function play({
     if (enabled) advance(now);
   }
   function trigger(e) {
-    if (!enabled || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!enabled || base.open || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     audio.unlock();
+    if (!plan.hidden) {
+      if (k === 'escape' || k === 'm') {
+        e.preventDefault();
+        if (!e.repeat) toggleMap();
+      }
+      return;
+    }
+    if (
+      e.target.closest?.('button') &&
+      (k === ' ' || k === 'enter') &&
+      !(k === ' ' && mode === 'drive' && !flight.active)
+    )
+      return;
     if (flight.active) {
       flight.key(e, k);
       return;
@@ -638,14 +814,17 @@ export function play({
       if (k === 'g') fly();
       else if (k === 'v') changeView();
       else if (k === 'm') toggleMap();
-      else if (k === 'escape') {
-        plan.hidden = true;
-        document.body.classList.remove('quiet');
+      else if (k === 'f1') {
+        e.preventDefault();
+        menu('guide');
+      } else if (k === 'escape') {
+        if (document.body.classList.contains('quiet')) document.body.classList.remove('quiet');
+        else menu();
       } else if (k === 'h') document.body.classList.toggle('quiet');
       else if (k === 'r' && plan.hidden) reset();
       else if ((k === 'e' || k === 'f') && plan.hidden) interact();
     }
-    if (plan.hidden) down.add(k);
+    if (plan.hidden && !base.open && !flight.active) down.add(k);
   }
   addEventListener('keydown', trigger);
   addEventListener('keyup', (e) => {
@@ -659,6 +838,8 @@ export function play({
     last = 0;
   });
   function rotateCam(dx, dy) {
+    dx *= prefs.value.sensitivity / 100;
+    dy *= (prefs.value.sensitivity / 100) * (prefs.value.invert ? -1 : 1);
     if (first) {
       if (mode === 'walk') yaw -= dx * 0.0047;
       eyes.drag(dx, dy, mode === 'walk');
@@ -669,7 +850,7 @@ export function play({
     turnDelay = 2.5;
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (!enabled || flight.active) return;
+    if (!enabled || !plan.hidden || base.open || flight.active) return;
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
     audio.unlock();
@@ -687,7 +868,7 @@ export function play({
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (enabled) {
+      if (enabled && plan.hidden && !base.open) {
         e.preventDefault();
         if (flight.active) {
           flight.wheel(e.deltaY);
@@ -728,40 +909,47 @@ export function play({
     down.add(' ');
   };
   $('brake').onlostpointercapture = () => down.delete(' ');
-  $('sound').onclick = () => {
-    audio.unlock();
-    $('sound').innerText = audio.toggle() ? '声音开' : '声音关';
-    canvas.focus();
-  };
+  $('menu').onclick = () => menu();
   $('takeoff').onclick = fly;
-  $('pov').onclick = changeView;
+  $('pov').onclick = () => changeView();
   $('layout').onclick = toggleMap;
-  $('lens').onclick = () => {
+  function openPhoto() {
     suspend();
+    $('journey-flash').hidden = true;
     photo();
-  };
+  }
+  $('lens').onclick = openPhoto;
   $('resume').onclick = () => {
     document.body.classList.add('play');
     enabled = true;
     clear();
     last = 0;
     reframe();
+    if (mode === 'drive') audio.engine(driving.speed, true);
     canvas.focus();
   };
-  $('home').onclick = reset;
-  call.onclick = () => {
+  // Release of a held brake must not turn into an exit click at low speed.
+  let braking = false;
+  call.onpointerdown = (e) => {
+    braking = mode === 'drive' && abs(driving.speed) > 0.56;
+    if (!braking) return;
+    call.setPointerCapture(e.pointerId);
+    down.add('brake');
+  };
+  call.onlostpointercapture = () => down.delete('brake');
+  call.onclick = (e) => {
+    if (e.detail && braking) {
+      braking = false;
+      canvas.focus();
+      return;
+    }
     interact();
     canvas.focus();
   };
-  for (const b of document.querySelectorAll('button[data-go]'))
-    b.onclick = () => {
-      audio.unlock();
-      go(b.dataset.go);
-    };
   if (!manualTick) {
     requestAnimationFrame(loop);
     const entry = globalThis.location?.hash;
-    const courseEntry = /^#fpv-([1-9])$/.exec(entry);
+    const courseEntry = /^#fpv-([1-6])$/.exec(entry);
     if (courseEntry || ['#fpv', '#radio', '#setup', '#bindings'].includes(entry))
       requestAnimationFrame(() => {
         fly();
@@ -796,6 +984,8 @@ export function play({
       return driving.speed;
     },
     advance,
+    welcome,
+    savePhoto: () => journey.event('photo'),
     interact,
     resetCar
   };

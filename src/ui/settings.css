@@ -1,273 +1,336 @@
-#flight #configure {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  color: #d4fbea;
-  background: #133b32f0;
-  border-color: #a7f6d782;
-}
-#flight #configure:hover {
-  background: #265a4c;
-}
-#configure kbd {
-  font:
-    12px Consolas,
-    monospace;
-  padding: 0 4px;
-  border: 1px solid #c4fdd248;
-  border-radius: 4px;
-}
 #flight.tuning {
   visibility: hidden;
 }
 #quad-config {
-  --accent: #97e9c9;
-  --edge: rgb(218 239 225 / 0.13);
-  --muted: #adc0b7;
+  --accent: #ffcf82;
+  --edge: #d5e3da28;
+  --muted: #b7cbbf;
+  --field: #0b1c18;
+  --pad: 22px;
+  --label: 75px;
+  --gap: 10px;
+  --row: 35px;
+  --space: 19px;
   color-scheme: dark;
   padding: 0;
   position: fixed;
-  inset: 0 2.2vw 0 auto;
+  inset: 0 2.3vw 0 auto;
   margin: auto 0;
-  width: min(422px, 95vw);
+  width: min(458px, 96vw);
   max-width: none;
-  max-height: 95dvh;
-  border: 1px solid #b7e3c840;
-  border-radius: 18px;
+  height: min(730px, 94dvh);
+  max-height: none;
+  border: 1px solid #d3ebd438;
+  border-radius: 10px;
   overflow: hidden;
-  color: #f4f4e9;
-  background: linear-gradient(150deg, #172c28fa, #101e1dfc 58%);
-  box-shadow: 0 25px 70px #070e0e55;
+  color: #f8f4e7;
+  background: #10231efa;
+  box-shadow: 0 18px 64px #02141060;
   font:
-    14px/1.45 'Segoe UI',
+    14px/1.5 'Segoe UI',
     'Microsoft YaHei',
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
 #quad-config::backdrop {
-  background: linear-gradient(to left, #02171242, transparent 75%);
+  background: linear-gradient(to left, #061e176b, transparent 72%);
 }
 #quad-config form {
   display: flex;
   flex-direction: column;
-  max-height: calc(95dvh - 2px);
+  height: 100%;
 }
 #quad-config button {
-  transition: background 0.13s;
-  border-radius: 7px;
+  transition:
+    background 0.12s,
+    color 0.12s;
+  border-radius: 4px;
+  touch-action: manipulation;
 }
-#quad-config button:focus-visible,
-#quad-config select:focus-visible,
-#quad-config input:focus-visible {
-  outline: 2px solid #fae4a4;
+#quad-config :where(button, select, input):focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 #quad-config :where(button:hover) {
-  background: #bfe2ce20;
+  background: #bfe2ce19;
+}
+#quad-config :where(h2, h3, p) {
+  margin: 0;
+}
+#quad-config p,
+#quad-config small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  font-weight: 400;
 }
 .tune-head,
 .tune-foot {
   flex: none;
-  padding: 14px 21px;
+  padding: 14px var(--pad);
 }
 .tune-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding-bottom: 12px;
+  gap: 10px;
+  padding-bottom: 6px;
 }
-.tune-head small {
+.tune-head > svg {
   color: var(--accent);
-  font:
-    600 11px/1.2 Consolas,
-    monospace;
-  letter-spacing: 2px;
+  height: 21px;
+  width: 21px;
 }
 .tune-head h2 {
   font-weight: 600;
-  font-size: 21px;
+  font-size: 19px;
   letter-spacing: 0.06em;
-  margin: 1px 0 0;
 }
-#tune-close {
-  width: 34px;
-  height: 34px;
-  font:
-    26px/1 Arial,
-    sans-serif;
-  color: #deede5;
+#quad-config #tune-state {
+  color: var(--accent);
+  padding-left: 3px;
+}
+#quad-config #tune-close {
+  margin-left: auto;
+  margin-right: -7px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: #ebf1e5;
+}
+#tune-close svg {
+  width: 22px;
+  height: 22px;
+}
+.tune-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: none;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--edge);
+}
+#quad-config .tune-nav button {
+  min-height: 40px;
+  position: relative;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 0;
+  padding: 0;
+}
+#quad-config .tune-nav button:focus-visible {
+  outline-offset: -3px;
+  outline-width: 1px;
+}
+#quad-config:has(.tune-current) .tune-nav button:focus-visible {
+  outline: none;
+}
+#quad-config .tune-nav button[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+#quad-config .tune-nav button[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
 }
 .tune-scroll {
+  position: relative;
   min-height: 0;
+  flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #ffffff35 transparent;
-  padding: 0 21px 8px;
+  scrollbar-color: #d6ecda4a transparent;
 }
-.tune-spec {
+.tune-section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: var(--space);
+  min-height: 100%;
+  padding: var(--space) var(--pad);
+}
+.tune-section + .tune-section {
+  border-top: 1px solid var(--edge);
+}
+.tune-spec,
+.tune-curve {
   display: grid;
-  grid-template-columns: 55% 1fr;
+  grid-template-columns: 48% minmax(0, 1fr);
   align-items: center;
-  background: linear-gradient(105deg, #112220, #22433b);
-  border: 1px solid var(--edge);
-  border-radius: 10px;
+  gap: 12px;
+  background: #19322b;
+  border-radius: 5px;
   overflow: hidden;
+  padding: 8px 12px 8px 4px;
 }
-.tune-sketch {
+.tune-curve {
+  grid-template-columns: 39% minmax(0, 1fr);
+  padding: 12px;
+}
+.tune-spec > svg,
+.tune-curve svg {
   display: block;
   width: 100%;
   height: auto;
+  fill: none;
+  stroke: none;
 }
-.tune-spec > div {
-  min-width: 0;
-  padding: 9px 6px 9px 12px;
-  line-height: 1.3;
-}
-.tune-spec strong {
+.tune-spec strong,
+.tune-curve strong {
+  display: block;
   overflow-wrap: anywhere;
-  font-size: 15px;
   font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.tune-curve strong {
+  font-size: 20px;
+  margin: 3px 0;
+  color: var(--accent);
 }
 #tune-pack,
-.tune-spec small {
+.tune-volts {
   font:
     12px/1.5 Consolas,
     'Microsoft YaHei',
     monospace;
-  color: #c7dbd0;
+  color: #d8e7dd;
+  margin-top: 4px;
 }
-#tune-pack {
-  margin-top: 3px;
-}
-.tune-cells {
-  display: flex;
-  gap: 3px;
-  margin: 5px 0 3px;
-}
-.tune-cells i {
-  width: 11px;
-  height: 5px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-.tune-section {
-  margin-top: 10px;
-}
-.tune-section + .tune-section {
-  border-top: 1px solid var(--edge);
-  padding-top: 10px;
-}
-.tune-section h3 {
+.tune-volts {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #f7e7c8;
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 4px;
 }
-.tune-section h3 small {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 400;
+.tune-cells {
+  display: flex;
+  gap: 2px;
 }
-.tune-section h3 small:before {
-  content: '';
-  background: var(--accent);
-  height: 6px;
+.tune-cells i {
   width: 6px;
-  border-radius: 50%;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.tune-group {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.tune-group + .tune-group {
+  border-top: 1px solid var(--edge);
+  padding-top: var(--space);
+}
+.tune-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tune-group h3 small {
+  margin-left: auto;
 }
 .tune-options,
 .tune-slider {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  gap: var(--gap);
   align-items: center;
-  min-height: 39px;
-  color: #d6e4dc;
   font-size: 13px;
+  color: #e9efe4;
+  scroll-margin-block: 10px;
+}
+.tune-presets {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 12px;
+}
+.tune-presets .tune-options {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.tune-presets label {
+  color: var(--muted);
+  font-size: 12px;
 }
 .tune-options select {
   width: 100%;
   min-width: 0;
-  height: 32px;
+  height: var(--row);
   padding: 0 8px;
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: 4px;
   color: inherit;
-  background: #0c1c19;
+  background: var(--field);
   font: inherit;
   text-overflow: ellipsis;
   cursor: pointer;
 }
 .tune-options select:disabled {
   color: var(--muted);
-  opacity: 0.64;
+  opacity: 0.7;
   cursor: default;
 }
 .tune-options select:enabled:hover,
 .tune-current select {
-  border-color: #97e9c985;
+  border-color: var(--accent);
 }
 .tune-options > div {
   display: flex;
-  background: rgb(2 10 9 / 0.42);
+  background: var(--field);
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 2px;
   gap: 2px;
 }
 .tune-current {
   color: var(--accent);
-  border-radius: 5px;
-  background: #89ffd812;
+  background: #3e402a7d;
   box-shadow:
-    -6px 0 #213c34,
-    -9px 0 var(--accent),
-    6px 0 #213c34;
-  scroll-margin-block: 5px;
+    -5px 0 #273527,
+    -8px 0 var(--accent),
+    4px 0 #273527;
 }
 .tune-options button {
   flex: 1 1 0;
   min-width: 0;
-  padding: 4px 0;
-  font:
-    600 13px/1.4 Consolas,
-    'Microsoft YaHei',
-    monospace;
+  min-height: calc(var(--row) - 6px);
+  padding: 2px 0;
+  font-size: 13px;
 }
 #quad-config [aria-pressed='true'] {
-  background: var(--accent);
-  color: #11382d;
+  color: #fff1d7;
+  background: #31463d;
+  box-shadow: inset 0 0 0 1px #ffd08f94;
+  font-weight: 600;
 }
 .tune-slider {
-  grid-template-columns: 78px minmax(60px, 1fr) 82px;
+  grid-template-columns: var(--label) minmax(46px, 1fr) 84px;
 }
 .tune-slider input[type='range'] {
   appearance: none;
   cursor: pointer;
   margin: 0;
   width: 100%;
-  height: 28px;
-  background: linear-gradient(to right, var(--accent) 0 var(--fill), #3d514d var(--fill) 100%) center /
-    100% 4px no-repeat;
+  height: var(--row);
+  background: linear-gradient(to right, var(--accent) 0 var(--fill), #40584d var(--fill) 100%)
+    center/100% 3px no-repeat;
 }
 .tune-slider input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  background: #baf5df;
+  background: #fff3dc;
   width: 13px;
   height: 13px;
-  box-shadow: 0 0 0 3px #6dd0ac20;
   border-radius: 50%;
 }
 .tune-slider input[type='range']::-moz-range-thumb {
-  background: #baf5df;
+  background: #fff3dc;
   width: 13px;
   height: 13px;
   border: 0;
@@ -275,20 +338,20 @@
 }
 .tune-number {
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
+  height: var(--row);
   gap: 4px;
   color: var(--muted);
   font:
     12px Consolas,
     monospace;
   border: 1px solid var(--edge);
-  background: #0a1716a6;
-  border-radius: 6px;
-  padding: 5px;
+  background: var(--field);
+  border-radius: 4px;
 }
 .tune-number input {
-  width: 4.1ch;
+  width: 4.25ch;
   margin: 0;
   padding: 0;
   border: 0;
@@ -297,7 +360,7 @@
     600 14px Consolas,
     monospace;
   background: transparent;
-  color: #f8f6e9;
+  color: #fff6e8;
   appearance: textfield;
 }
 .tune-number input::-webkit-inner-spin-button,
@@ -305,9 +368,30 @@
   appearance: none;
   margin: 0;
 }
+.tune-options:is([data-tune='level'], [data-tune='pad']) > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tune-options[data-tune='level'] > div {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tune-options[data-tune='level'] button:last-child {
+  grid-area: 1/4/3/5;
+}
+.tune-itinerary {
+  background: #19322b;
+  padding: 14px;
+  border-radius: 5px;
+  margin-top: 4px;
+}
+.tune-itinerary strong {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 5px;
+}
 .tune-foot {
   border-top: 1px solid var(--edge);
-  padding-top: 11px;
+  padding-block: 13px 16px;
 }
 .tune-foot > div:last-child {
   display: flex;
@@ -319,11 +403,9 @@
   color: var(--muted);
   margin-bottom: 11px;
 }
-#tune-control {
-  color: var(--accent);
-}
+#tune-control,
 #tune-feedback.tune-warning {
-  color: #f6cd90;
+  color: var(--accent);
 }
 #tune-control:not([hidden]) + #tune-feedback:not(.tune-warning) {
   display: none;
@@ -333,13 +415,14 @@
 }
 .tune-foot button {
   font-size: 13px;
-  padding: 8px 14px;
+  min-height: 37px;
+  padding: 0 15px;
   border: 1px solid var(--edge);
 }
 #tune-default {
   margin-right: auto;
   padding-inline: 0;
-  color: #c0cfc7;
+  color: var(--muted);
   border-color: transparent;
 }
 #tune-default:hover {
@@ -348,124 +431,120 @@
 }
 #tune-save {
   background: var(--accent);
-  color: #102b22;
+  color: #202c20;
   border: 0;
-  min-width: 108px;
+  min-width: 110px;
   font-weight: 600;
 }
 #tune-save:hover {
-  background: #c2ffe8;
+  background: #ffe3b4;
 }
-@media (max-width: 900px) {
-  #configure kbd {
-    display: none;
-  }
-}
-@media (max-height: 690px) {
-  .tune-head,
-  .tune-foot {
-    padding-block: 9px;
-  }
-  .tune-head small {
-    display: none;
-  }
-  .tune-head h2 {
-    font-size: 18px;
-  }
-  .tune-section {
-    margin-top: 6px;
-  }
-  .tune-section + .tune-section {
-    padding-top: 6px;
-  }
-  .tune-slider,
-  .tune-options {
-    min-height: 36px;
-  }
-  .tune-spec > div {
-    padding-block: 4px;
-  }
-  .tune-sketch {
-    max-height: 80px;
-  }
-}
-@media (max-width: 700px) {
+@media (max-height: 760px) {
   #quad-config {
-    inset: auto 0 0 0;
-    width: 100vw;
-    max-height: 69dvh;
-    margin: 0;
-    border-radius: 16px 16px 0 0;
+    --space: 14px;
+    --gap: 9px;
   }
-  #quad-config form {
-    max-height: calc(69dvh - 2px);
+  .tune-head {
+    padding-block: 9px 3px;
   }
-  .tune-head small {
-    display: none;
-  }
-  .tune-head,
   .tune-foot {
-    padding: 8px 16px;
-  }
-  .tune-scroll {
-    padding-inline: 16px;
-  }
-  .tune-head h2 {
-    font-size: 18px;
+    padding-block: 10px 12px;
   }
   .tune-spec {
-    display: none;
+    padding-block: 5px;
   }
-  .tune-slider,
-  .tune-options {
-    gap: 5px;
+}
+@media (max-height: 650px), (max-width: 760px) {
+  #quad-config {
+    --space: 12px;
+    --gap: 8px;
+    --pad: 15px;
+    --label: 66px;
+  }
+  .tune-head h2 {
+    font-size: 17px;
+  }
+  .tune-head {
+    padding-block: 6px 0;
+  }
+  .tune-foot {
+    padding-block: 8px;
+  }
+  #tune-feedback,
+  #tune-control {
+    margin-bottom: 6px;
+  }
+  .tune-spec {
+    grid-template-columns: 41% minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #quad-config {
+    position: fixed;
+    inset: auto 0 0 0;
+    margin: 0;
+    width: 100vw;
+    height: min(76dvh, 700px);
+    border-radius: 11px 11px 0 0;
+  }
+  .tune-foot {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
   .tune-number input {
     font-size: 16px;
   }
-  #tune-feedback,
-  #tune-control {
-    font-size: 11px;
-    margin-bottom: 6px;
-  }
-}
-@media (max-height: 485px) and (orientation: landscape) {
-  #quad-config {
-    inset: 2vh 2vw 2vh auto;
-    width: 385px;
-    max-height: 96dvh;
-    margin: auto 0;
-    border-radius: 13px;
-  }
-  #quad-config form {
-    max-height: calc(96dvh - 2px);
-  }
-  .tune-spec {
-    display: none;
-  }
-  #tune-feedback,
-  #tune-control {
-    font-size: 11px;
-    margin-bottom: 5px;
-  }
-}
-/* Keep the camera visible above the bottom sheet in portrait PAL mode. */
-@media (max-width: 700px) and (orientation: portrait) {
   body.airborne.pal:has(#quad-config[open]) #view {
     margin: 0 auto;
   }
 }
-
-.tune-options:is([data-tune='level'], [data-tune='pad']) > div {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+@media (max-width: 360px) {
+  #quad-config {
+    --pad: 11px;
+    --label: 58px;
+    --gap: 6px;
+  }
+  .tune-group h3 {
+    font-size: 14px;
+  }
+  .tune-options,
+  .tune-slider,
+  .tune-options button {
+    font-size: 12px;
+  }
+  .tune-spec,
+  .tune-curve {
+    gap: 6px;
+    grid-template-columns: 36% minmax(0, 1fr);
+  }
+  .tune-presets {
+    gap: 7px;
+  }
+  .tune-foot button {
+    padding-inline: 10px;
+  }
 }
-.tune-options[data-tune='level'] > div {
-  grid-template-columns: repeat(4, 1fr);
+@media (max-height: 490px) and (orientation: landscape) {
+  #quad-config {
+    inset: 0 max(1.2vw, env(safe-area-inset-right)) 0 auto;
+    width: min(410px, 80vw);
+    height: 98dvh;
+    --space: 10px;
+  }
+  .tune-head {
+    padding-top: 2px;
+  }
+  .tune-foot button {
+    min-height: 31px;
+  }
+  #quad-config .tune-nav button {
+    min-height: 33px;
+  }
+  .tune-foot {
+    padding-block: 6px;
+  }
 }
-.tune-options[data-tune='level'] button:last-child {
-  grid-area: 1/4/3/5;
-}
-.tune-options[data-tune='pad'] {
-  margin-top: 5px;
+@media (pointer: coarse) {
+  #quad-config {
+    --row: 42px;
+  }
 }

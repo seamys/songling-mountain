@@ -1,3 +1,5 @@
+import { createPhotoUI } from './ui/photo.js';
+import { resolution } from './player/preferences.js';
 import { regatta } from './world/regatta.js';
 import { courses } from './flight/gates.js';
 import { canopy } from './world/canopy.js';
@@ -24,7 +26,8 @@ export async function start(stage) {
     v = (...a) => new T.Vector3(...a),
     state = $('state'),
     canvas = $('view');
-  let game;
+  let game,
+    renderBudget = resolution.balanced;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(46, 1, 0.09, 47000);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -224,7 +227,7 @@ export async function start(stage) {
     const w = Math.max(1, canvas.clientWidth),
       h = Math.max(1, canvas.clientHeight);
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.6, Math.sqrt((game?.active ? 1090000 : 2550000) / w / h))
+      Math.min(devicePixelRatio, 1.6, Math.sqrt((game?.active ? renderBudget : 2550000) / w / h))
     );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -263,6 +266,7 @@ export async function start(stage) {
       : (l ? '拖动环顾' : '拖动旋转') + '　滚轮推拉　右键平移　WASD 移动　Q / E 升降';
     if (i === 7) p[1] = 27700 * Math.max(1, 0.41 / camera.aspect);
     set(p, t, !!l);
+    photos.select(i);
   }
   poses.forEach(([label], i) => {
     let b = document.createElement('button');
@@ -271,6 +275,7 @@ export async function start(stage) {
     b.onclick = () => choose(i);
     nav.appendChild(b);
   });
+  const photos = createPhotoUI({ poses, choose, canvas, draw, onSave: () => game?.savePhoto() });
   function fly(x, z) {
     fingers.clear();
     keys.clear();
@@ -290,6 +295,7 @@ export async function start(stage) {
     const y = Math.max(basin(x, z) < 1 ? waterY : -1000, sample(x, z)),
       back = clamp(r * 0.14, 82, 518);
     set([x, Math.max(y + back * 0.51, sample(x, z + back) + 50), z + back], [x, y + 1, z]);
+    photos.select(-1);
   }
   function slide(x, y, z) {
     const shift = delta.set(
@@ -384,15 +390,20 @@ export async function start(stage) {
     fingers.clear();
   });
   addEventListener('keydown', (e) => {
-    if (game?.active || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!game || game.active || e.altKey || e.ctrlKey || e.metaKey) return;
     let k = e.key.toLowerCase();
     if (/^[0-9]$/.test(k)) choose((+k + 9) % 10);
     if (k === 'r') choose(position);
     if (k === 'm') openMap(!mapOpen);
     if (k === 'h') document.body.classList.toggle('quiet');
+    if (k === 'p' && !e.repeat) $('capture').click();
     if (k === 'escape') {
-      openMap(false);
-      document.body.classList.remove('quiet');
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (document.body.classList.contains('quiet')) document.body.classList.remove('quiet');
+      else if (mapOpen) openMap(false);
+      else $('resume').click();
     }
     if (/^(w|a|s|d|q|e|shift)$/.test(k)) {
       if (!keys.size) {
@@ -526,11 +537,17 @@ export async function start(stage) {
       openMap(false);
       resize();
     },
+    quality: (mode) => {
+      renderBudget = resolution[mode];
+      resize();
+    },
     photo: () => choose(10)
   });
   game.go('fire');
   performance.mark('player-ready');
   game.advance(performance.now());
   state.textContent = '';
+  document.body.classList.remove('loading');
+  game.welcome();
   performance.mark('game-ready');
 }

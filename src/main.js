@@ -7,7 +7,10 @@ function reportFailure(error) {
   state.style.pointerEvents = 'auto';
   state.onclick = () => location.reload();
 }
+const progress = document.getElementById('boot-progress');
+let stageNumber = 0;
 function stage(label) {
+  progress.style.width = Math.min(96, ++stageNumber * 18) + '%';
   state.textContent = label;
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }

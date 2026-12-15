@@ -14,6 +14,7 @@ try {
   await page.waitForFunction(() => performance.getEntriesByName('game-ready').length > 0, null, {
     timeout: 60000
   });
+  await page.click('[data-start=explore]');
   await page.click('#lens');
   async function snap(tag, delay = 360) {
     await page.waitForTimeout(delay);

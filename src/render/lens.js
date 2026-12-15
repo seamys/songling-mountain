@@ -45,8 +45,19 @@ function makeReceiver(renderer, quad, ortho, screen, grade) {
      if(!showOSD)return vec4(0.);
      // Keep pixel-font stems solid, interpolating only at a texel boundary.
      vec2 dim=vec2(textureSize(overlay,0));
+     // Preserve the PAL glyph aspect on narrow displays. Anchor the three
+     // independent instrument regions to the upper edge, reticle and lower
+     // edge so the virtual sticks keep the center of the view clear.
+     float fit=min(1.,displaySize.x/(displaySize.y*1.30));
+     if(fit<1.){
+       float anchor=st.y<.25?.10:(st.y>.75?.90:.50);
+       st.y=anchor+(st.y-anchor)/fit;
+       if(st.y<0.||st.y>1.|| (anchor<.25&&st.y>.25) ||
+          (anchor>.75&&st.y<.75) || (anchor==.5&&abs(st.y-.5)>.25))
+         return vec4(0.);
+     }
      vec2 at=st*dim-.5;
-     vec2 edge=.5*min(vec2(1.),dim/displaySize);
+     vec2 edge=.5*min(vec2(1.),dim/(displaySize*vec2(1.,fit)));
      vec2 uv=(floor(at)+.5+smoothstep(.5-edge,.5+edge,fract(at)))/dim;
      return texture2D(overlay,uv);
    }

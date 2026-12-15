@@ -27,6 +27,7 @@ async function run() {
   const url = process.argv.slice(2).find((v) => !v.startsWith('--')) || 'offline/index.html';
   await page.goto(/^http/.test(url) ? url : pathToFileURL(url).href, { timeout: 90000 });
   await page.waitForFunction(() => window.startMark, {}, { timeout: 90000 });
+  if (await page.locator('#basecamp[open]').count()) await page.click('[data-start=explore]');
   if (!process.argv.includes('--startup')) await page.waitForTimeout(4200);
   const timing = await page.evaluate(() => ({
     marks: Object.fromEntries(

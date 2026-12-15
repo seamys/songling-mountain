@@ -10,39 +10,53 @@ The game interface is in Chinese. This guide pairs the on-screen labels with Eng
 
 ## Getting started
 
-- **Online** — Open [the game](https://seamys.github.io/songling-play/) in a desktop browser with WebGL 2 support. You can play without an account.
-- **Offline** — If you have the single-file build, open `offline/index.html` in your browser. The file contains the scripts, models and textures. Playing offline requires no installation.
-- **From source** — The [source repository](https://github.com/seamys/songling-mountain) excludes generated builds. Use npm and a Node.js version that satisfies `engines.node` in [package.json](package.json). From the project root, run the following commands and open the preview URL printed in the terminal.
+Open [the game](https://seamys.github.io/songling-play/) in a browser with WebGL 2 support. If you have the standalone build, open `offline/index.html` directly. Playing offline requires no installation. Click a menu entry or use the arrow keys and `Enter`.
 
-```sh
-npm ci
-npm run build
-npm run preview
-```
+**Choose 初到山居 (First visit)** for the eight-step introduction. Follow the current objective through three chapters.
 
-The build uses the included assets and locked dependencies. It runs independently of Blender and earlier project directories. The preview server reads `dist/`. After changing the source, rebuild and refresh the page.
+1. **Explore the villa.** Press `E` to sit by the fireplace. Wait for 起身 (Stand up), then press `E` again. Press `M`, choose the gold marker 门廊 (Porch) and press `E` to open the front door. Wait for it to slide open, then hold `W` to walk through the doorway. This step requires crossing the threshold on foot.
+2. **Take the wheel.** Press `M`, choose 越野车旁 (Go to car) and press `E` to get in. Wait for the door to close. Hold `W` for about a second to drive forward 2 m. Release `W`, hold `Space` to brake and press `E` once stopped to get out.
+3. **Fly your first gate.** Press `G` for Mirror Lake. With keyboard controls, select 自稳 ANGLE (Self-leveling), press `Space` and wait for the countdown. Hold `W` to cross the first cyan gate. Continue racing or press `Esc` to leave FPV and see your journal.
+
+Select 收起引导 (Hide guide) to explore at your own pace. 继续引导 (Continue guide) resumes the saved step. The guide saves your objective and automatically repeats a prerequisite action such as sitting, opening the door or boarding the vehicle when necessary. After completing the introduction, 重温引导 (Replay guide) lets you start over and keep your stamps.
+
+### Main menu
+
+| Mode | What to do |
+| --- | --- |
+| [山居漫游 (Explore)](https://seamys.github.io/songling-play/#explore) | Start at the fireplace. Press `M` to visit the studio, bedroom or terrace. |
+| 山路驾驶 (Drive) | Start beside the car and press `E` to get in. Steer right as you leave the driveway and follow the road on the minimap. |
+| [FPV 飞行 (Fly)](https://seamys.github.io/songling-play/#fpv) | Choose from six timed courses or explore in free flight. |
+| 自由取景 (Photo mode) | Explore 23 viewpoints and download photos without the interface. |
+
+- **山居手记 (Journal)** tracks the introduction and eight stamps. Select a stamp to visit its location. Earn stamps by sitting on the fireplace sofa, opening the front door, sitting at the workbench, lying on the bed, driving forward 2 m, saving a photo, clearing a gate and finishing a course. You can also earn them while exploring freely.
+- **操作指南 (Controls)** lists the controls for each mode. Open it with `F1` in the menu, on foot or while driving. In the villa or car, `Esc` opens the pause menu. Press `Esc` in a submenu to go back one level.
+- **系统设置 (System settings)** adjusts rendering quality, master volume, first- or third-person view, look sensitivity, inverted vertical look and control hints. Changes take effect immediately. For smoother performance, select 流畅 (Performance).
 
 ## Exploring the villa
 
-Select **工作室** (Studio) at the bottom of the screen. Once the room loads, press `V` to switch to first person and walk up to the workbench. To drive, select **车旁** (Go to car) and press `E` when **上车驾驶** (Get in and drive) appears.
+Press `M` for the villa map. Click a room or choose a destination from 快速移动 (Fast travel). You can also use the arrow keys and `Enter`. Press `M` or `Esc` to close the map. 越野车旁 (Go to car) follows the parked car.
 
 | Activity | Controls |
 | --- | --- |
-| Walk | Use `W A S D` to move and hold `Shift` to run. Drag to look around. In third person, use the mouse wheel to change the camera distance. |
-| Interact | Press `E` or `F` near a door, seat, bed or car to open or close the door, sit down, lie down, or enter or leave the car. Interact again to stand up. |
-| Drive | Press `W` to drive forward and `S` to reverse. Steer with `A` and `D`. Hold `Space` to brake and press `E` once stopped to get out. |
-| Change view | Press `V` to switch between first and third person, including the driver's view. Press `M` for the floor plan and `H` to hide or restore the interface. |
-| Reset | Press `R` to return to the living room. While driving, this returns the car to the driveway. |
+| Walk | Use `W A S D` to move and hold `Shift` to run. Drag to look around. In third person, scroll to change the camera distance. |
+| Interact | Press `E` or `F` near a door, seat, bed or car. Interact again to stand up or get out. |
+| Drive | Use `W` to drive forward, `S` to reverse and `A D` to steer. Hold `Space` to brake. Leave room on the driver's side and press `E` when stopped to get out. |
+| Change view | Press `V` to switch between first and third person, including the driver's view. Press `H` to hide or restore the interface. |
+| Reset | Press `R` to return to the living room. While driving, this returns you and the car to the driveway. |
+| Touch | Use the left stick to walk or drive. Drag the view to look around. Tap the action button to interact and hold 刹车 (Brake) to stop. |
 
 ### Photo mode
 
-Select **取景** (Photo mode) and choose a viewpoint along the bottom. Scroll to the end of the list for **东湾** (East Bay), **旧桥** (Old Bridge) and **木场** (Sawmill).
+Select **取景** (Photo mode). The character stays in place while you move the camera. Filter by interiors, grounds, mountain scenery, lakeside or race venues. Use `←` and `→` to cycle through the selected group. Drag to rotate, right-drag to pan and scroll to zoom. Move with `W A S D`, descend with `Q` and rise with `E`. On touchscreens, drag with one finger to rotate or use two fingers to pan and zoom.
 
-Drag to rotate, right-drag to pan and scroll to zoom. Move with `W A S D`, descend with `Q` and rise with `E`. Press `M` to open the valley map and click a location to jump there. Select **返回游戏** (Return to game) to resume.
+Press `M` and click the valley map to move the camera. Press `R` to reset the viewpoint and `H` to toggle the interface. Press `P` or select 保存照片 (Save photo) to download a clean PNG. Select 返回游戏 (Return to game) or press `Esc` to restore the interface, close the map and return to the character in turn.
 
 ## FPV flying
 
-Close the floor plan and press `G`. For your first flight, press `1` to select Mirror Lake and use the keyboard in ANGLE mode. Press `Space` to start. After the three-second countdown, hold `W` to fly through the first illuminated gate. Press `H` to display the direction to the next gate.
+Press `G` in character mode or select FPV 飞行 from the main menu. The course list shows difficulty or your personal best for each race. Adjust aircraft settings and flight mode directly. 图传与遥控器 (Video and radio), labeled 更多 (More) on small screens, contains radio calibration, switch mapping, aspect ratio and video effects.
+
+**Touch controls.** Tap 开始竞速 (Start race). Move the left stick vertically for throttle and horizontally for yaw. Use the right stick for pitch and roll. For the first gate on Mirror Lake, use ANGLE mode, push the right stick forward after the countdown, then release to slow down. Tap 暂停 (Pause) to change courses or settings. If a transmitter is active, tap the input selector on standby to switch back to touch or keyboard.
 
 ### Courses
 
@@ -58,7 +72,7 @@ Open a course link below to go straight to the start, or press `1` through `6` w
 | `6` | [南坡 · 锯木场](https://seamys.github.io/songling-play/#fpv-6) (South Slope Sawmill) | 19 gates. Cross the mill floor, clear the kiln roof, descend between the chimneys and fly under the gantry crane. |
 | `0` | 自由飞行 (Free flight) | Explore without gates. Launch from 山居 (Villa), 镜湖 (Mirror Lake), 山巅 (Summit), 东湾 (East Bay), 旧桥 (Old Bridge) or 木场 (Sawmill). |
 
-Fly through the highlighted gates in order, approaching each from the front. If you miss one or cross it backwards, circle around and try again. Hitting a gate frame ends the attempt. The timer excludes the countdown and pauses.
+Cross the cyan gates in order from the front. The finish gate is orange. If you miss one or cross it backwards, circle around and try again. Hitting a gate frame ends the attempt. The timer excludes the countdown and pauses.
 
 ### Flight controls
 
@@ -74,15 +88,17 @@ Fly through the highlighted gates in order, approaching each from the front. If 
 | `F` / `B` | Toggle 4:3 and widescreen / cycle through a clear feed, simulated analog video and heavy interference. |
 | `H` | While flying, cycle through flight instruments, navigation instruments and a hidden on-screen display (OSD). |
 | `J` | Open radio calibration. |
-| `Esc` / `G` | Press `Esc` to close calibration. With the panel closed, either key returns you to the character. |
+| `Esc` / `G` | Press `Esc` to dismiss a panel or the options menu. With panels closed, either key returns you to the character. |
 
 ### Aircraft and battery selection
 
-Press `P` in [FPV mode](https://seamys.github.io/songling-play/#fpv) or [open setup](https://seamys.github.io/songling-play/#setup). Choose a brand and model from [11 presets](docs/aircraft.md) by GEPRC, iFlight, BETAFPV, Rotor Riot and SpeedyBee. The default custom setup is a 5-inch quad with a 6S 1400 mAh pack. Changing prop size or cell count switches the selected model to Custom.
+Press `P` in [FPV mode](https://seamys.github.io/songling-play/#fpv) or [open setup directly](https://seamys.github.io/songling-play/#setup). The panel has three sections.
 
-- Choose 3, 3.5, 5, 7, 7.5 or 10 inches, 3S, 4S, 6S or 8S, and 450–6000 mAh. Each model has its own response and drag. The game estimates battery consumption, voltage sag and low-voltage warnings. You can continue flying with an empty pack.
-- Preview camera tilt from −20° to 55° and vertical field of view from 65° to 115°. Adjust ACRO rates and stick expo independently. Handling, camera and power settings are simulator estimates.
-- Opening setup pauses flight. Press `Esc` to discard edits. Saving a different model, prop size, pack, course or launch pad resets the run. Camera, control and aspect changes preserve progress. The browser remembers your aircraft settings locally.
+- **机型与电池 (Aircraft and battery).** Choose a brand and model from [11 presets](docs/aircraft.md) by GEPRC, iFlight, BETAFPV, Rotor Riot and SpeedyBee. The default custom setup is a 5-inch quad with a 6S 1400 mAh pack. Choose 3, 3.5, 5, 7, 7.5 or 10 inches, 3S, 4S, 6S or 8S, and 450–6000 mAh. Changing prop size or cell count switches to Custom.
+- **镜头与操控 (Camera and controls).** Preview tilt from −20° to 55° and vertical field of view from 65° to 115°. Adjust the ACRO rate and expo curve to see the simulated roll and pitch rates at half stick on a transmitter.
+- **画面与航线 (Display and route).** Choose widescreen or 4:3 and select a timed course. Choosing a launch pad switches to free flight.
+
+Opening setup pauses flight. Press `Esc` to discard edits. Saving a different model, prop size, pack, course or launch pad resets the run. Camera, control and aspect changes preserve progress. Each model has its own response and drag. The game simulates handling, battery consumption and voltage. You can keep flying with an empty pack.
 
 ### RadioMaster Pocket
 
@@ -122,6 +138,16 @@ Select **学习** (Learn), move one switch and select **保存按键** (Save bin
 
 ## Development and verification
 
+The [source repository](https://github.com/seamys/songling-mountain) excludes generated builds. Use npm and a Node.js version that satisfies `engines.node` in [package.json](package.json). Run these commands in the project root, then open the preview URL printed in the terminal.
+
+```sh
+npm ci
+npm run build
+npm run preview
+```
+
+The build uses the included assets and locked dependencies. It runs independently of Blender and earlier project directories. The preview server reads `dist/`. After changing the source, rebuild and refresh the page. The game runs entirely in the browser.
+
 | Command | Purpose |
 | --- | --- |
 | `npm run build` | Use esbuild to generate the static site in `dist/` and the standalone `offline/index.html`. |
@@ -129,9 +155,11 @@ Select **学习** (Learn), move one switch and select **保存按键** (Save bin
 | `npm test` | Run Node.js tests for terrain, character behavior, collisions, racing, calibration and rendering logic. |
 | `npm run lint` | Run ESLint. |
 | `npm run format:check` / `npm run format` | Check source formatting / apply Prettier. |
-| `npm run check` | Run lint, formatting checks, unit tests and the build in sequence. |
+| `npm run check` | Run lint, formatting checks, unit tests, builds and release file verification. |
 | `npm run test:e2e` | Use Playwright to check loading and interactions under a website subpath and from the offline file. |
-| `npm run bench` | Measure startup and frame times in representative scenes. Use `npm run bench -- --startup` for startup alone. |
+| `npm run test:journey` | Run the guided introduction in Chromium, including driving, crossing a gate, viewing the journal and downloading a photo. |
+| `node tools/covers.mjs` | Recapture five menu backgrounds from the offline build into `assets/title/`. Rebuild to use them. |
+| `npm run bench` | Measure startup and animation frame intervals. Add `-- --startup` for startup alone or `-- --courses` to include courses 4–6. |
 | `npm run bake` | Regenerate environment reflections in `assets/reflections/`. Rebuild afterward. |
 
 Run `npm run build` before browser tests, benchmarks and screenshot capture. These tasks and reflection baking require Chromium. Install it with `npx playwright install chromium` or point `CHROME_PATH` to an existing browser executable.
@@ -146,7 +174,7 @@ For visual comparisons, run `node tools/views.mjs before` on the baseline build.
 | `src/core/`, `src/world/` | Asset manifest, seeds, terrain, roads, vegetation, shoreline and settlements |
 | `src/villa/`, `src/player/` | Villa and studio, character animation, interactions, cameras and vehicles |
 | `src/flight/` | Flight physics, courses, race state, radio calibration and OSD |
-| `src/render/`, `src/ui/`, `src/audio/` | Lighting, post-processing, user interface, floor plan and synthesized sound |
+| `src/render/`, `src/ui/`, `src/audio/` | Lighting, post-processing, user interface, villa map and synthesized sound |
 | `assets/`, `tools/`, `tests/` | Runtime assets, build and verification tools, and module tests |
 
 ### Repeatable generation and rendering
@@ -163,7 +191,7 @@ Every push to `main` in the source repository starts [GitHub Actions](https://gi
 
 Pull requests run checks only. Manual runs also exercise the game in Chromium. Neither publishes a release. See [Deployment](docs/deployment.md) for access controls, retries and troubleshooting.
 
-The browser stores personal best times, transmitter profiles and some display preferences locally. Clearing site data removes those settings. The offline file and the hosted game keep separate records.
+The browser stores introduction progress, stamps, personal best times, aircraft settings, transmitter profiles and system preferences locally. Clearing site data removes those settings. The offline file and the hosted game keep separate records.
 
 Collision shapes approximate the visible objects. Watch for dock posts, bridge trusses and mill roofs in flight. Some scenery and small indoor props are decorative.
 
