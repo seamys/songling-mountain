@@ -7,7 +7,7 @@ async function run() {
   const errors = collectErrors(page);
   page.on('pageerror', (e) => console.error(e.message.slice(0, 180)));
   page.on('console', (m) => {
-    if (m.type() === 'error' || m.text().includes('地形线程不可用'))
+    if (m.type() === 'error' || m.text().includes('Terrain worker unavailable'))
       console.error(m.text().slice(0, 160));
   });
   await page.addInitScript(() => {

@@ -5,7 +5,7 @@ import { summit } from '../src/world/summit.js';
 import { height } from '../src/world/height.js';
 import { settlement } from '../src/world/settlement.js';
 
-test('松溪村与观测站按固定种子生成，两个近景批次随相机距离切换', () => {
+test('Fixed seeds reproduce the village and observatory and camera distance controls both detail batches', () => {
   const scene = new T.Scene(),
     copy = new T.Scene();
   const plots = summit(scene, height);
@@ -44,7 +44,7 @@ test('松溪村与观测站按固定种子生成，两个近景批次随相机�
   }
 });
 
-test('22 座建筑的廊柱和街道侧台阶均落在真实网格上', () => {
+test('Porch posts and street-facing steps meet the terrain mesh at all 22 buildings', () => {
   const scene = new T.Scene();
   summit(scene, height);
   scene.updateMatrixWorld();

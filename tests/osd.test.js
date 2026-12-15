@@ -12,7 +12,7 @@ const state = {
   course: { distance: 123, total: 12, passed: 7 },
   minimal: 0
 };
-test('模拟 OSD 使用 PAL 网格，实飞档显示单节电压，导航档扩展，总开关隐藏仪表', () => {
+test('The PAL display shows per-cell voltage, adds navigation data and hides telemetry on request', () => {
   const lines = readouts(data, state);
   assert.deepEqual(
     lines.map((l) => l[2]),
@@ -24,7 +24,7 @@ test('模拟 OSD 使用 PAL 网格，实飞档显示单节电压，导航档扩�
   assert.equal(readouts(data, { ...state, minimal: 2 }).length, 0);
   for (const [x, y, s] of nav) assert.ok(x >= 0 && x + s.length <= 30 && y >= 0 && y < 16);
 });
-test('倒计时和低油门提示优先，未启动计时与完赛状态互斥', () => {
+test('Countdown, low-throttle and finish messages remain visible when telemetry is hidden', () => {
   const s = { ...state, minimal: 2 };
   assert.deepEqual(readouts(data, { ...s, count: 2.1 })[0][2], '3');
   assert.deepEqual(readouts(data, { ...s, ready: true })[0][2], 'THROTTLE LOW');

@@ -27,14 +27,14 @@ const pocket = () => ({
 const near = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 1e-10, actual + ' != ' + expected);
 
-test('通道顺序与反向分别匹配 AETR、TAER、双摇杆手柄', () => {
+test('Channel order and polarity match the AETR, TAER and dual-stick gamepad presets', () => {
   assert.deepEqual(axis(-3), { index: 2, sign: -1, min: -1, max: 1, mid: 0 });
   assert.deepEqual(read([0.5, -0.5, 0.5, 1], preset('AETR', 0)), [0.5, -0.5, 1, 0.75]);
   assert.deepEqual(read([0.5, -0.5, 0.5, 1], preset('TAER', 0)), [-0.5, 0.5, 1, 0.75]);
   assert.deepEqual(read([0.5, -0.5, 0.5, 1], preset('pad', 0)), [0.5, -1, 0.5, 0.75]);
 });
 
-test('校准按零点两侧独立缩放，油门全程线性，溢出限幅', () => {
+test('Calibration scales each side of center independently, keeps throttle linear and clamps overflow', () => {
   const profile = preset('AETR', 0.1);
   Object.assign(profile.axes[0], { min: -0.6, mid: 0.2, max: 0.8 });
   Object.assign(profile.axes[3], { min: -0.8, max: 0.8, sign: -1 });
@@ -46,7 +46,7 @@ test('校准按零点两侧独立缩放，油门全程线性，溢出限幅', ()
   assert.deepEqual(normalizeAxes([-5, 3, NaN, undefined]), [-1, 1, NaN, NaN]);
 });
 
-test('重复、缺失、越界和损坏的映射均不能保存', () => {
+test('Validation rejects duplicate, missing, out-of-range and malformed mappings', () => {
   const profile = preset('AETR');
   assert.equal(valid(profile, 4), true);
   assert.equal(valid(profile, 3), false);
@@ -72,7 +72,7 @@ test('重复、缺失、越界和损坏的映射均不能保存', () => {
   assert.equal(calibrationIssue(profile, [0, 0, -0.86, 0]), '');
 });
 
-test('仅八轴且名称及厂商产品号匹配的 Pocket 使用实测内置参数', () => {
+test('The measured Pocket profile requires eight axes and matching device, vendor and product IDs', () => {
   const pad = pocket(),
     key = identity(pad);
   const profile = resolveProfile(key, 8);
@@ -100,7 +100,7 @@ test('仅八轴且名称及厂商产品号匹配的 Pocket 使用实测内置参
   assert.equal(resolveProfile(key, 8).axes[0].mid, 0.00537);
 });
 
-test('失去任一映射轴即输出全零，闲置轴不影响正常飞行', () => {
+test('Losing a mapped axis zeros every control while unused axes do not affect flight', () => {
   const pad = pocket(),
     profile = resolveProfile(identity(pad), 8);
   pad.axes[6] = NaN;
@@ -115,7 +115,7 @@ test('失去任一映射轴即输出全零，闲置轴不影响正常飞行', ()
   assert.equal(sampleControls(null, profile, true).connected, false);
 });
 
-test('选择时优先原设备与插口，只允许校准面板预览替代设备', () => {
+test('Selection prefers the previous device and slot and allows substitutes only in calibration preview', () => {
   const pad = pocket(),
     key = identity(pad),
     second = { ...pad, index: 3 };
@@ -143,7 +143,7 @@ function receiver(t, devices, values = new Map()) {
   return createRadio();
 }
 
-test('poll 丢轴、断连与更换插口后均要求重新收低油门', (t) => {
+test('Polling requires low throttle again after axis loss, disconnection or a slot change', (t) => {
   const pad = pocket(),
     devices = [pad],
     radio = receiver(t, devices);
@@ -170,7 +170,7 @@ test('poll 丢轴、断连与更换插口后均要求重新收低油门', (t) =>
   assert.equal(radio.poll().connected, false);
 });
 
-test('poll 保留个人保存的轴顺序和油门方向', (t) => {
+test('Polling preserves the saved axis order and throttle polarity', (t) => {
   const pad = pocket(),
     profile = preset('TAER', 0.05),
     key = identity(pad);
@@ -191,7 +191,7 @@ test('poll 保留个人保存的轴顺序和油门方向', (t) => {
   assert.equal(radio.poll().throttle, 1);
 });
 
-test('自动识别稳定基线、排除联动与重复轴、学习反向和非对称行程', () => {
+test('Auto-calibration requires a stable baseline, rejects coupled or duplicate axes and learns asymmetric travel and polarity', () => {
   const original = preset('AETR', 0.01);
   const base = [0.02, 0, 0.91, 0, -0.01, 0, 0, 0.03];
   let now = 0,

@@ -46,7 +46,7 @@ export async function prepareTerrain() {
       try {
         rows = await dispatch(url, first, last);
       } catch (error) {
-        console.warn('地形线程不可用，改由主线程计算', error);
+        console.warn('Terrain worker unavailable. Generating terrain on the main thread.', error);
       }
     }
     if (!rows) rows = buildRows(axis, first, last);

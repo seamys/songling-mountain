@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { terrainAxis, buildRows, layout } from '../src/world/terrain-data.js';
 
-test('独立计算的高程、法线、纹理与颜色在分区接缝逐位一致', () => {
+test('Independent terrain strips match bit for bit in height, normals, UVs and colors across seams', () => {
   const samples = terrainAxis().filter((_, i) => i % 25 === 0);
   const n = samples.length;
   const all = buildRows(samples, 0, n);

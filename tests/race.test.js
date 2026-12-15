@@ -44,7 +44,7 @@ function launch(race) {
 }
 
 for (const [level, course] of courses.entries()) {
-  test(course.name + ' · 逐门完赛、保存纪录、进入下一关', () => {
+  test(`Course ${level + 1} registers every gate, saves the record and advances to the next course`, () => {
     const { race, model, scene, records } = setup(level);
     assert.deepEqual(model.position.toArray(), course.spawn.slice(0, 3));
     assert.ok(Math.abs(race.track.bearing) < 1e-6);
@@ -83,7 +83,7 @@ for (const [level, course] of courses.entries()) {
   });
 }
 
-test('中途暂停冻结用时和电量，继续时保留过门进度', () => {
+test('Pausing freezes the timer and battery usage and preserves gate progress', () => {
   const { race } = setup();
   race.start();
   race.step(1.4, hover);
@@ -112,7 +112,7 @@ test('中途暂停冻结用时和电量，继续时保留过门进度', () => {
   assert.equal(race.flying, false);
 });
 
-test('遥控器先收低油门，推过阈值才倒数，暂停后再次检查', () => {
+test('Radio starts require low throttle followed by a threshold crossing, including after a pause', () => {
   const { race } = setup();
   const low = { ready: true, throttle: 0.08 };
   assert.equal(race.start({ ready: false }), 'unavailable');
@@ -137,7 +137,7 @@ test('遥控器先收低油门，推过阈值才倒数，暂停后再次检查',
   assert.equal(race.elapsed, 0.5);
 });
 
-test('自由飞行无门无倒数，保留所选起飞点，切回竞速复位到赛道', () => {
+test('Free flight keeps the selected pad without gates or countdown and racing restores the course spawn', () => {
   const { race, model, scene } = setup(-1);
   race.reset(2);
   race.start();
@@ -158,7 +158,7 @@ test('自由飞行无门无倒数，保留所选起飞点，切回竞速复位�
   assert.equal(race.level, -1);
 });
 
-test('完赛后重试只更新更快的成绩，按关卡读取原有纪录', () => {
+test('Retries update only faster times and each course loads its own record', () => {
   const { race, records, writes } = setup();
   function fly(seconds) {
     launch(race);
@@ -185,7 +185,7 @@ const lake = courses[0],
   half = lake.width * 0.5;
 const at = (x, y, z) => new Vector3(...lake.points[0]).add(new Vector3(x, y, z));
 
-test('越界和逆向不计分，回头后允许高速正向补门', () => {
+test('Gates reject misses and reverse crossings but accept a fast forward pass on retry', () => {
   const { race, model } = setup();
   launch(race);
   model.position.copy(at(half + 2, 0, 2));
@@ -201,7 +201,7 @@ test('越界和逆向不计分，回头后允许高速正向补门', () => {
   assert.equal(race.track.passed, 1);
 });
 
-test('撞击两侧、横梁与横向擦框均会停赛，重试回到起点', () => {
+test('Hitting either upright, striking the crossbar or grazing the frame ends the run and retry resets the spawn', () => {
   const { race, model, writes } = setup();
   for (const [from, to] of [
     [at(-half, 0, 3), at(-half, 0, -3)],
@@ -221,7 +221,7 @@ test('撞击两侧、横梁与横向擦框均会停赛，重试回到起点', ()
   assert.equal(writes.length, 0);
 });
 
-test('同帧撞上场景障碍物时优先处理坠机', () => {
+test('An obstacle collision takes priority over a gate crossing in the same frame', () => {
   const { race } = setup();
   launch(race);
   assert.equal(race.step(0.25, { ...hover, at: at(0, 0, -1), collision: '碰到障碍物' }), '');
@@ -230,7 +230,7 @@ test('同帧撞上场景障碍物时优先处理坠机', () => {
   assert.equal(race.track.passed, 0);
 });
 
-test('实际自稳物理从镜湖起飞，直穿第一门后下压触水', () => {
+test('Angle mode physics allow a straight pass through the first Mirror Lake gate before landing on water', () => {
   const { race } = setup(0, true);
   launch(race);
   for (let i = 0; i < 600 && !race.track.passed; i++) race.step(1 / 60, { ...hover, pitch: 1 });

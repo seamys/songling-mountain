@@ -7,7 +7,7 @@ import { height, waterY } from '../src/world/height.js';
 import { roadside } from '../src/world/roadside.js';
 import { createCollision } from '../src/player/collision.js';
 
-test('固定世界种子保持旧版布局，各分区独立且不受调用顺序影响', () => {
+test('Fixed seeds preserve the original layout and isolate random streams across cells', () => {
   assert.equal(new Set(Object.values(seeds)).size, Object.keys(seeds).length);
   const a = stream('grove'),
     b = rng(9168203),
@@ -22,7 +22,7 @@ test('固定世界种子保持旧版布局，各分区独立且不受调用顺�
   assert.throws(() => stream('unknown'));
   assert.throws(() => stream('details', 0.9));
 });
-test('镜湖沿岸固定采样，岸线与地表海拔一致', () => {
+test('Mirror Lake shoreline samples repeat and match the terrain elevation', () => {
   for (let j = 0; j < 96; j++) {
     const angle = (j * Math.PI) / 48;
     const point = bankAt(height, angle);
@@ -30,7 +30,7 @@ test('镜湖沿岸固定采样，岸线与地表海拔一致', () => {
     assert.ok(Math.abs(height(...point) - waterY) < 0.04);
   }
 });
-test('护栏为地面和低空提供共用碰撞数据，视觉裁剪不影响碰撞', () => {
+test('Guardrails retain shared ground and low-flight collision bounds after visual culling', () => {
   const barriers = [];
   const cull = roadside(new T.Scene(), height, barriers);
   const { nearTrees, obstacle } = createCollision({

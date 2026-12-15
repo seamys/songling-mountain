@@ -1,55 +1,71 @@
-# 性能与回归记录
+# Performance and regression testing
 
-## 如何复测
+## Reproducing the benchmarks
 
-在相同机器上采用同一浏览器版本和电源模式。执行 `npm ci`、`npm run check`，再执行 `npm run test:e2e`，确认没有加载和 WebGL 错误。将 `npm run bench` 串行运行三次，保留每次原始数据。对已有的离线构建可用 `npm run bench -- ./artifacts/baseline.html` 运行同一脚本。旧版单文件没有放入 Git。
+Use the same computer, browser version, and power mode for all runs.
 
-测量脚本用 1280 × 720 的无界面 Chromium，进入游戏后预热 4.2 秒，客厅和镜湖各采 4.3 秒。启动时间指导航起点到进入游玩状态后的首次浏览器动画回调。帧间隔取 `requestAnimationFrame` 的时间戳，不等同 GPU 渲染时间，也不代表低性能设备或远程网页的实际帧率。数值越小越好。P95 表示 95% 的样本不超过该时间。
+1. Run `npm ci`, `npm run check`, and `npm run test:e2e` in order. Check for loading and WebGL errors before collecting timings.
+2. Run `npm run bench` three times, one run at a time. Save the raw results from each run.
+3. To measure a previous offline build with the same script, place it at `artifacts/baseline.html` and run `npm run bench -- ./artifacts/baseline.html`. Git excludes the original single-file build.
 
-## 构建与加载
+The script opens headless Chromium at 1280 × 720, waits 4.2 seconds after the game becomes playable, then samples the living room and Mirror Lake for 4.3 seconds each.
 
-| 指标 | 改造前 | 当前 |
+**Startup time** runs from the start of navigation to the first browser animation callback after the game enters play mode. **Frame intervals** come from consecutive `requestAnimationFrame` timestamps. They measure browser callback timing. GPU render time and frame rates on slower devices or over a network can differ. Lower values are better for both metrics. P95 means that 95% of sampled intervals fall at or below the reported value.
+
+## Build size and loading
+
+| Metric | Baseline | Current build |
 | --- | ---: | ---: |
-| 离线单文件 | 92,426,416 B | 50,337,353 B |
-| 网站初始文件合计 | 无单独网站包 | 8,678,149 B |
-| 工作室 | 启动时处理 | 接近后读取 29,688,141 B |
+| Single-file offline build | 92,426,416 B | 50,337,374 B |
+| Initial web assets | No separate web build | 8,678,170 B |
+| Studio model | Processed at startup | 29,688,141 B loaded on approach |
 
-网站体积根据构建输出统计，未计入 HTTP 压缩、浏览器缓存和协议开销。工作室的四个数据分片并行读取，解压后检查字节数，首次进入可能有短暂停顿。单文件版启动时仍须读入整个 HTML，工作室的解压、贴图解码和模型组装延迟执行。客户端没有内置 CDN 请求。
+The web sizes are the sum of the files on disk. HTTP compression, browser caching, and protocol overhead affect transfer sizes.
 
-## 可重复的场景预算
+The game reads the four studio chunks in parallel and verifies the byte count after decompression. Entering the studio for the first time may cause a brief pause. The offline build still reads the entire HTML file at startup. It defers decompression, texture decoding, and model assembly until the studio is needed. The client makes no CDN requests.
 
-| 固定视角 | 完整地形三角形 | 分区后提交占比 | 静态近景森林提交三角形 |
+## Geometry budgets at fixed camera positions
+
+| Camera | Total terrain triangles | Terrain submitted after culling | Nearby forest triangles submitted |
 | --- | ---: | ---: | ---: |
-| 别墅 | 4,298,312 | 23% | 995,406 |
-| 工作室 | 4,298,312 | 32% | 703,810 |
+| Villa | 4,298,312 | 23% | 995,406 |
+| Studio | 4,298,312 | 32% | 703,810 |
 | FPV | 4,298,312 | 40% | 1,178,330 |
 
-地形采用 100 块共享顶点数据的网格。每块可独立裁剪，代价是多次绘制。全域机位仍会提交约 80% 的地形。森林一栏仅统计原有批次的主相机通道，未裁剪时为 1,944,976 个三角形，不含远林、阴影、室内与新增装饰。
+The terrain uses 100 mesh tiles that share vertex data. Culling tiles individually saves geometry at the cost of extra draw calls. The full map view still submits about 80% of the terrain.
 
-- 由最多 6 个 Worker 并行计算地形，接缝额外取样一行，测试会逐项比较位置、法线、颜色、UV。
-- 玻璃烘焙固定位置的山林六面图，反射方向随观察角度变化。树木或太阳位置大改后需要重新运行 `npm run bake`。湖面仍按当前视角实时生成镜像。
-- 模拟图传将三维相机缓冲限制在约 52 万像素，清晰档保留原渲染分辨率。仪表层更新上限为 50 Hz，飞行控制独立更新。
-- 性能与画面同时复测。用 `node tools/views.mjs current` 保存固定机位截图，检查悬空、岸线、倒影和树木切换。截图只保存在本地。
+The forest column covers the original nearby forest batches in the main camera pass. These batches contain 1,944,976 triangles before culling. The counts exclude distant forests, shadows, interiors, and newer decorative elements.
 
+- **Terrain generation.** Up to 6 Web Workers compute terrain in parallel. Each samples an extra row along shared edges. Tests compare positions, normals, colors, and UV coordinates across seams.
+- **Reflections.** Glass uses a cubemap baked from a fixed point in the mountain forest. The reflection direction changes with the viewing angle. Run `npm run bake` again after major changes to tree placement or sun position. The lake renders reflections in real time from the current viewpoint.
+- **FPV rendering.** The analog video modes cap the 3D camera buffer at approximately 520,000 pixels. Clear mode retains the original render resolution. The on-screen display updates at up to 50 Hz. Flight controls update independently.
+- **Visual checks.** Run `node tools/views.mjs current` to save local screenshots from fixed camera positions. Inspect them for floating objects, shoreline artifacts, incorrect reflections, and abrupt changes in tree detail alongside each performance comparison.
 
-## 本机三轮完整采样
+## Three full runs on one machine
 
-Windows，Chrome，1280 × 720，独立浏览器进程，本地单文件。三轮按采样次序列出，单位为毫秒。
+These measurements used the local single-file builds on Windows with Chrome at 1280 × 720. Each run started a separate browser process. Each cell lists the three samples in chronological order, in milliseconds.
 
-| 版本 | 首次游玩回调 | 客厅帧间隔 P95 | 镜湖帧间隔 P95 |
+| Build | Startup | Living room P95 | Mirror Lake P95 |
 | --- | --- | --- | --- |
-| 旧版 | 9589 / 4745 / 4759 | 4.9 / 8.4 / 8.4 | 6.2 / 8.3 / 4.4 |
-| 本版 | 7633 / 7548 / 7499 | 4.3 / 4.3 / 4.3 | 4.3 / 4.4 / 4.4 |
+| Baseline | 9589 / 4745 / 4759 | 4.9 / 8.4 / 8.4 | 6.2 / 8.3 / 4.4 |
+| Current | 7633 / 7548 / 7499 | 4.3 / 4.3 / 4.3 | 4.3 / 4.4 / 4.4 |
 
-这两组完整采样并非同时进行。两版各场景的帧间隔中位数都约 4.2 毫秒，受本机刷新频率限制，本版的慢帧间隔较短。全程采样中本版首帧中位数较长。不同时间段地形计算与首帧着色器初始化耗时变化明显，不能由资源体积直接推算启动时间。
+The two sets of full runs took place at different times. The machine's refresh rate limited both builds to a median interval of about 4.2 ms in both scenes. The current build had shorter P95 frame intervals and a longer median startup time in this test. Terrain computation and first-frame shader initialization varied substantially between sessions, so file size alone is a poor predictor of startup time.
 
-## 启动时间交替复测
+## Interleaved startup measurements
 
-为减少两批测量之间的负载差异，用相同浏览器、分辨率和两个离线文件，按「旧版本 → 当前版本」顺序交替测试三轮。每次都启动一个独立浏览器。执行 `npm run bench -- ./artifacts/baseline.html --startup` 和 `npm run bench -- --startup` 即可复测。
+To reduce the effect of changes in system load, the follow-up test alternated between the same two offline files in the same browser at the same resolution. Each of the three rounds ran the baseline first and the current build second, with a fresh browser process for each measurement.
 
-| 版本 | 第 1 轮 | 第 2 轮 | 第 3 轮 | 中位数 |
+Run both commands in this order for each round.
+
+```sh
+npm run bench -- ./artifacts/baseline.html --startup
+npm run bench -- --startup
+```
+
+| Build | Round 1 | Round 2 | Round 3 | Median |
 | --- | ---: | ---: | ---: | ---: |
-| 旧版 | 8,513 ms | 8,489 ms | 8,097 ms | 8,489 ms |
-| 本版 | 7,579 ms | 7,422 ms | 7,551 ms | 7,551 ms |
+| Baseline | 8,513 ms | 8,489 ms | 8,097 ms | 8,489 ms |
+| Current | 7,579 ms | 7,422 ms | 7,551 ms | 7,551 ms |
 
-在这组三轮交替实验里，中位数减少 938 毫秒，约 11%。该变化包含场景细化、加载、模型、地形和渲染的综合影响。该结果限于本机同一时段的交替测量，不能据此预测不同设备和网络条件下的绝对表现。
+Median startup time fell by **938 ms**, or about **11%**, across these interleaved runs. This result reflects the combined effects of changes to scene detail, loading, models, terrain, and rendering. It applies to this machine during one test session. Performance may vary on other devices and networks.

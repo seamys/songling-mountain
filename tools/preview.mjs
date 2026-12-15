@@ -44,5 +44,5 @@ export async function preview(port = 0) {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { url } = await preview(Number(process.env.PORT || 4173));
-  console.log('松岭山居  ' + url);
+  console.log('Songling Mountain  ' + url);
 }

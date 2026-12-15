@@ -21,7 +21,7 @@ async function exercise(offline) {
     if (url.includes('/study/room-')) assets.push(url);
   });
   page.on('console', (m) => {
-    if (m.text().includes('地形线程不可用')) errors.push(m.text());
+    if (m.text().includes('Terrain worker unavailable')) errors.push(m.text());
   });
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'getGamepads', { value: () => window.testPads || [] })

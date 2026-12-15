@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sceneScale } from '../src/render/quality.js';
-test('模拟图传仅限制三维视图像素量，清晰档保留原分辨率', () => {
+test('Analog video caps the 3D scene resolution while clear video keeps the full resolution', () => {
   for (const [w, h] of [
     [1280, 720],
     [1920, 1080],

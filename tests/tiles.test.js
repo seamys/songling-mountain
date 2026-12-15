@@ -21,7 +21,7 @@ function testGrid(cells) {
   return { grid, reference: new T.Mesh(reference, mat), ground: terrainTiles(grid, mat) };
 }
 
-test('不等宽地块共用顶点，每个网格单元保持原有对角线和绕序，且只绘制一次', () => {
+test('Uneven tiles share vertices and draw each cell once with the original diagonal and winding', () => {
   const cells = 257;
   const { grid, reference, ground } = testGrid(cells);
   assert.equal(grid.index, null);
@@ -52,7 +52,7 @@ test('不等宽地块共用顶点，每个网格单元保持原有对角线和�
   assert.deepEqual(types, new Set([Uint16Array, Uint32Array]));
 });
 
-test('射线在地块接缝、地形外缘与内部命中原始表面', () => {
+test('Ray hits match the original surface at seams, outer edges and interior points', () => {
   const { reference, ground } = testGrid(129);
   const edge = ground.children[0].geometry.boundingBox.max.x;
   for (const obj of [reference, ground]) {
@@ -76,7 +76,7 @@ test('射线在地块接缝、地形外缘与内部命中原始表面', () => {
   }
 });
 
-test('工作室、别墅、FPV 与全域视角的地形提交预算', (t) => {
+test('Terrain submissions stay within budget for the studio, villa, FPV and overview cameras', (t) => {
   // Keep the full world extent and 10 × 10 partition, sampling alternate
   // vertices to keep the unit test cheaper than a full game startup.
   const axis = terrainAxis().filter((_, i) => i % 2 === 0);
@@ -87,10 +87,10 @@ test('工作室、别墅、FPV 与全域视角的地形提交预算', (t) => {
   const ground = terrainTiles(grid, new T.MeshLambertMaterial());
   const full = 2 * (axis.length - 1) ** 2;
   const views = [
-    ['工作室', [0, 1.623, 5], [0, 1.52, 0], 39.48, 0.36],
-    ['别墅', [-31, 7, -26], [-10.8, 1.24, 2], 40, 0.27],
+    ['Studio', [0, 1.623, 5], [0, 1.52, 0], 39.48, 0.36],
+    ['Villa', [-31, 7, -26], [-10.8, 1.24, 2], 40, 0.27],
     ['FPV', [-7, 17, 13], [-7, 17, -5], 83, 0.45],
-    ['全域', [0, 24150, 650], [0, 0, 0], 51, 0.85]
+    ['Overview', [0, 24150, 650], [0, 0, 0], 51, 0.85]
   ];
   for (const [name, eye, target, fov, budget] of views) {
     const camera = new T.PerspectiveCamera(fov, 16 / 9, 0.046, 87000);
@@ -104,7 +104,9 @@ test('工作室、别墅、FPV 与全域视角的地形提交预算', (t) => {
     const frustum = new T.Frustum().setFromProjectionMatrix(projection);
     const visible = ground.children.filter((tile) => tile.intersectsFrustum(frustum));
     const faces = visible.reduce((sum, tile) => sum + tile.geometry.index.count / 3, 0);
-    t.diagnostic(`${name} ${visible.length} 次绘制，提交 ${((100 * faces) / full).toFixed(1)}% 三角形`);
+    t.diagnostic(
+      `${name} submitted ${((100 * faces) / full).toFixed(1)}% of terrain triangles in ${visible.length} draw calls`
+    );
     assert.ok(visible.length <= Math.ceil(100 * budget));
     assert.ok(faces > 0 && faces <= full * budget);
     const ray = new T.Raycaster();
