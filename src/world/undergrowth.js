@@ -4,6 +4,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial
 } from 'three';
 import { stream } from '../core/generation.js';
@@ -40,7 +41,56 @@ const { sin, cos, PI } = Math;
 const fronds = [0x566033, 0x737942, 0x586838, 0x69733f, 0x495832].map((c) => new Color(c));
 const litter = [0x745433, 0x967449, 0x75532e, 0x725f3e, 0x574630, 0x9a673b].map((c) => new Color(c));
 
+// The triangulated slope differs from the analytical terrain, especially
+// on the uphill edge of the road. Conform both shadow rings to that surface.
+function rootShade(scene, sample, feet) {
+  const position = [],
+    rgba = [],
+    faces = [];
+  const n = 10;
+  for (const [x, z, r] of feet) {
+    const first = position.length / 3;
+    position.push(x, sample(x, z) + 0.012, z);
+    rgba.push(0.01, 0.008, 0.005, 0.8);
+    for (let ring = 0; ring < 2; ring++) {
+      for (let i = 0; i < n; i++) {
+        const a = (i * 2 * Math.PI) / n;
+        const d = r * (ring ? 5.8 + Math.sin(x + i * 2.3) : 1.68);
+        const u = x + Math.cos(a) * d,
+          v = z + Math.sin(a) * d;
+        position.push(u, sample(u, v) + 0.012, v);
+        rgba.push(0.014, 0.011, 0.006, ring ? 0 : 0.55);
+        const m = first + 1 + n * ring + i,
+          other = m + (i === n - 1 ? 1 - n : 1);
+        if (!ring) faces.push(first, m, other);
+        else faces.push(m - n, m, other, m - n, other, other - n);
+      }
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(rgba, 4));
+  geo.setIndex(faces);
+  const shade = new Mesh(
+    geo,
+    new MeshBasicMaterial({
+      side: DoubleSide,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      forceSinglePass: true
+    })
+  );
+  shade.name = '林缘根荫';
+  scene.add(shade);
+}
+
 export function undergrowth(scene, sample) {
+  const feet = scene.getObjectByName('林缘树干')?.userData.feet;
+  if (feet?.length) rootShade(scene, sample, feet);
   const rng = stream('undergrowth');
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   const meshes = banks.map((pockets, index) => {

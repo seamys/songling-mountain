@@ -9,12 +9,13 @@ export function suite(ctx) {
     P = Math.PI,
     { sin, cos, abs, max, min, exp } = Math;
   const wall = make({ roughness: 0.94 }),
-    wool = make({ roughness: 1, side: T.DoubleSide }),
+    wool = ctx.weave(make({ roughness: 1, side: T.DoubleSide })),
     porcelain = make({ roughness: 0.23 });
   const metal = make({ roughness: 0.37, metalness: 0.51 }),
-    leather = make({ roughness: 0.61 }),
+    leather = ctx.weave(make({ roughness: 0.61 }), true),
     lamps = make({ emissive: 0xffb961, emissiveIntensity: 0.82 });
   const shade = make({ roughness: 0.8, emissive: 0xffb460, emissiveIntensity: 0.5, side: T.DoubleSide });
+  ctx.weave(shade);
   const milk = 0xe6d8ba,
     sage = 0x70775c,
     clay = 0x9f5139,
@@ -101,7 +102,7 @@ export function suite(ctx) {
         0.014,
         max(0.002, d - 0.003),
         oak,
-        wood,
+        ctx.floor,
         null,
         0.722 + random() * 0.254
       );
@@ -288,22 +289,23 @@ export function suite(ctx) {
   B(X, 2.466, 7.971, 3.799, 0.057, 0.205, trim);
   pillow(X, 1.535, 9.076, 1.942, 0.213, 2.102, 0xdbcfb8);
   // Striped handwoven rug anchored below the bed with a border and fringed ends.
-  const rugZ = 9.653;
-  B(X, 1.047, rugZ, 3.545, 0.025, 2.756, 0x86462d, wool);
+  const rugZ = 9.653,
+    carpet = ctx.weave(make({ roughness: 1, aoMap: ctx.shade.texture }));
+  B(X, 1.047, rugZ, 3.545, 0.025, 2.756, 0x86462d, carpet);
   for (let j = 0; j < 25; j++) {
-    B(X, 1.061, 8.395 + 0.105 * j, 3.492, 0.002, 0.087, j % 2 === 0 ? 0x764032 : 0x824b35, wool);
+    B(X, 1.061, 8.395 + 0.105 * j, 3.492, 0.002, 0.087, j % 2 === 0 ? 0x764032 : 0x824b35, carpet);
   }
   for (const sign of [-1, 1])
     for (let k = 0; k < 5; k++) {
       const c = [0x472b21, 0xbe9763, 0x5f4226, 0xbe9763, 0x413831][k];
-      B(X, 1.064, rugZ + sign * (1.152 + 0.043 * k), 3.444, 0.002, 0.034, c, wool);
-      B(X + sign * (1.539 + 0.043 * k), 1.064, rugZ, 0.031, 0.002, 2.706, c, wool);
+      B(X, 1.064, rugZ + sign * (1.152 + 0.043 * k), 3.444, 0.002, 0.034, c, carpet);
+      B(X + sign * (1.539 + 0.043 * k), 1.064, rugZ, 0.031, 0.002, 2.706, c, carpet);
     }
   for (let k = 0; k < 25; k++)
     for (const s of [-1, 1]) {
       const x = X - 1.433 + k * 0.119,
         z = rugZ + s * 1.078;
-      B(x, 1.066, z, 0.063, 0.003, 0.063, k % 2 ? 0xbc8151 : 0x3a392c, wool, [0, P / 4, 0]);
+      B(x, 1.066, z, 0.063, 0.003, 0.063, k % 2 ? 0xbc8151 : 0x3a392c, carpet, [0, P / 4, 0]);
     }
   for (const s of [-1, 1])
     for (let k = 0; k < 110; k++)
@@ -315,7 +317,7 @@ export function suite(ctx) {
         0.013,
         0.094 + random() * 0.049,
         0xccb181,
-        wool,
+        carpet,
         [0, (random() - 0.5) * 0.32, 0]
       );
   for (const s of [-1, 1]) {

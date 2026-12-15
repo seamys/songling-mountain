@@ -247,9 +247,6 @@ body.airborne.pal #view {
 #flight[data-phase='finished'] #f-phase {
   color: #acf2c6;
 }
-#flight[data-phase='crashed'] #f-phase {
-  color: #ffaf98;
-}
 #flight #f-title {
   font-family: var(--serif, serif);
   font-size: clamp(24px, 2.55vw, 42px);

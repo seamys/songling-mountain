@@ -1,3 +1,4 @@
+import { screenButton, bindFullscreen } from './fullscreen.js';
 import { url } from '../core/resources.js';
 import { steps, stamps } from '../player/journey.js';
 import { defaults } from '../player/preferences.js';
@@ -31,6 +32,7 @@ const shortcuts = [
       ['G', '进入 FPV，退出后回到原处'],
       ['R', '返回客厅'],
       ['H', '隐藏或恢复界面'],
+      ['F11', '切换浏览器全屏，也可点击主菜单的全屏按钮'],
       ['Esc', '暂停并打开菜单'],
       ['触屏', '左杆移动，推到边缘奔跑。拖动画面转向，轻点右下角互动']
     ]
@@ -83,6 +85,7 @@ const text = (node, value) => {
 };
 
 export function createBasecamp({ journey, prefs, apply, launch, stopGuide, previewSound }) {
+  bindFullscreen();
   const root = document.getElementById('basecamp');
   const find = (s) => root.querySelector(s);
   let paused = false,
@@ -145,6 +148,7 @@ export function createBasecamp({ journey, prefs, apply, launch, stopGuide, previ
     <div class="bc-links">${pages.map((key) => `<button data-panel="${key}">${icon(key)}${labels[key]}${key === 'journal' ? ` <small>${journey.journal.size}/${stamps.length}</small>` : ''}</button>`).join('')}</div>
     ${paused ? ' <button id="home" data-start="reset">' + icon('reset') + '复位 · R</button>' : ''}
     </div>
+    ${screenButton()}
     <div class="bc-caption">${icon('pin')}<span class="bc-place"></span></div>`;
     const modes = [...root.querySelectorAll('[data-scene]')];
     function activate(b) {
@@ -206,7 +210,7 @@ export function createBasecamp({ journey, prefs, apply, launch, stopGuide, previ
     find('#bc-content').innerHTML = `<h3>画面与声音</h3>
    ${item(
      '渲染精度',
-     '高精度更清晰，也会增加显卡负载',
+     '精细最高支持 2560 × 1440，卡顿时可选流畅',
      segment('quality', [
        ['smooth', '流畅'],
        ['balanced', '均衡'],

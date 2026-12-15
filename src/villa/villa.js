@@ -1,5 +1,6 @@
 import { stream } from '../core/generation.js';
 import * as T from 'three';
+import { boardUV, fabricTile, floorMap, floorUV, upholstery } from './finishes.js';
 import { lounge } from './lounge.js';
 import { kitchen } from './kitchen.js';
 import { addDetails } from './details.js';
@@ -20,11 +21,16 @@ export function villa(scene) {
     V = (x, y, z) => new T.Vector3(x, y, z);
   const rnd = stream('villa');
   const make = (p = {}) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79, ...p });
-  const wood = make(),
+  const shade = floorMap(),
+    thread = fabricTile();
+  const weave = (m, leather = false) => upholstery(m, thread, leather);
+  const wood = make({ roughness: 0.62 }),
     zinc = make({ metalness: 0.31, roughness: 0.59 }),
     rock = make({ roughness: 0.96 }),
     light = make({ emissive: 0xffbd76, emissiveIntensity: 1.28 }),
-    soft = make({ emissive: 0xf6aa6a, emissiveIntensity: 0.139 }),
+    soft = weave(
+      make({ roughness: 0.88, side: T.DoubleSide, emissive: 0xf6aa6a, emissiveIntensity: 0.062 })
+    ),
     glass = make({
       roughness: 0.086,
       metalness: 0.39,
@@ -40,7 +46,10 @@ export function villa(scene) {
   glass.userData.facade = true;
   study.userData.facade = true;
   study.opacity = 0.17;
-  wood.userData.substrate = 'wood';
+  wood.userData.substrate = studyFrame.userData.substrate = 'wood';
+  const floor = wood.clone();
+  floor.roughness = 0.51;
+  floor.aoMap = shade.texture;
   rock.userData.substrate = 'rock';
   const cube = new T.BoxGeometry(),
     drum = new T.CylinderGeometry(1, 1, 1, 12),
@@ -104,7 +113,16 @@ export function villa(scene) {
   });
   function add(geo, x, y, z, w, h, d, color, m = wood, rot = null, tint = 1) {
     let b = batches.get(m);
-    if (!b) batches.set(m, (b = { p: [], n: [], c: [], i: [] }));
+    if (!b) batches.set(m, (b = { p: [], n: [], c: [], i: [], uv: [] }));
+    const timber = m.userData.substrate === 'wood';
+    const axis = h > w && h > d ? 1 : d > w ? 2 : 0;
+    // For a sawn end, run the grain along the longer exposed edge.
+    const end = axis === 0 ? (h > d ? 1 : 2) : axis === 1 ? (w > d ? 0 : 2) : w > h ? 0 : 1;
+    const u = (x * 17.813 + z * 7.323 + y * 4.732) % 1,
+      v = (x * 3.722 + y * 5.616 + z * 18.243) % 1;
+    const fabric = m.map === thread;
+    const scaled = (w !== h || h !== d) && geo !== cube;
+    const flatEnds = geo === cube || geo.type === 'ExtrudeGeometry';
     const col = new T.Color(color).multiplyScalar(tint),
       at = b.p.length / 3;
     const { position: p, normal: n } = geo.attributes;
@@ -118,6 +136,10 @@ export function villa(scene) {
     for (let i = 0; i < p.count; i++) {
       a.set(w * p.getX(i), h * p.getY(i), d * p.getZ(i));
       k.fromBufferAttribute(n, i);
+      // Apply the inverse transpose before baking rotations of ellipsoids and leaves.
+      if (scaled) k.set(k.x / (w || 1), k.y / (h || 1), k.z / (d || 1)).normalize();
+      if (timber) boardUV(b.uv, a, flatEnds && Math.abs(k.getComponent(axis)) > 0.99 ? end : axis, u, v);
+      if (fabric) b.uv.push((a.x + 0.716 * a.z) * 2.13, (a.y - 0.674 * a.z) * 2.13);
       if (q) {
         a.applyQuaternion(q);
         k.applyQuaternion(q);
@@ -363,19 +385,7 @@ export function villa(scene) {
     add(g, cx, 0, z, 1, 1, 1, 0x9eb6bd, glass);
   }
   for (const x of [-14.29, -12.21, -9.54, -7.12, -4.662]) {
-    for (let j = 0; j < 8; j++)
-      B(
-        x + 0.044 * j,
-        1.844,
-        -2.733 + 0.071 * (j % 2),
-        0.071,
-        3.617,
-        0.083,
-        0xddbc91,
-        soft,
-        null,
-        0.69 + 0.29 * (j % 2)
-      );
+    curtain(x + 0.153, 0.058, -2.703, 0.349, 3.61);
   }
   board(-10.704, 2.009, 6.295, 7.51, 4.01, 0.167, cedar);
   board(-4.593, 2.009, 6.295, 0.453, 4.01, 0.167, cedar);
@@ -408,15 +418,15 @@ export function villa(scene) {
   }
   function sofa(x, z, n, c = putty) {
     B(x, 0.193, z, n * 0.736 + 0.231, 0.258, 0.913, trim);
-    B(x, 0.623, z + 0.368, n * 0.736 + 0.223, 0.657, 0.205, c);
+    B(x, 0.623, z + 0.368, n * 0.736 + 0.223, 0.657, 0.205, c, soft);
     for (let j = 0; j < n; j++) {
       const u = x + (j + 0.5 - n * 0.5) * 0.736;
-      B(u, 0.399, z - 0.058, 0.719, 0.182, 0.752, c);
-      B(u, 0.712, z + 0.196, 0.714, 0.487, 0.169, c, wood, [-0.11, 0, 0]);
+      B(u, 0.399, z - 0.058, 0.719, 0.182, 0.752, c, soft);
+      B(u, 0.712, z + 0.196, 0.714, 0.487, 0.169, c, soft, [-0.11, 0, 0]);
       if (j === 0 || j === n - 1)
-        B(u, 0.673, z - 0.015, 0.419, 0.353, 0.18, j ? 0xad5e34 : 0x565b48, wood, [-0.21, 0.25, 0.213]);
+        B(u, 0.673, z - 0.015, 0.419, 0.353, 0.18, j ? 0xad5e34 : 0x565b48, soft, [-0.21, 0.25, 0.213]);
     }
-    for (const s of [-1, 1]) B(x + s * (n * 0.368 + 0.099), 0.471, z, 0.167, 0.443, 0.991, c);
+    for (const s of [-1, 1]) B(x + s * (n * 0.368 + 0.099), 0.471, z, 0.167, 0.443, 0.991, c, soft);
   }
   // Low east wing and the original study, facing the observatory.
   roof(-0.872, 4.302, 2.527, 8.293, 9.087, -0.129);
@@ -529,13 +539,32 @@ export function villa(scene) {
   for (const x of [-11.98, -10.71]) B(x, 0.149, -5.186, 0.069, 0.299, 0.486, steel, zinc);
   for (const x of [-7.444, -6.206, 0.162, 1.202]) {
     const z = x < 0 ? -4.208 : -2.024;
-    B(x, 0.312, z, 0.74, 0.111, 0.718, 0xb9996e);
-    B(x, 0.62, z + 0.291, 0.731, 0.611, 0.128, putty, wood, [0.214, 0, 0]);
+    B(x, 0.312, z, 0.74, 0.111, 0.718, 0xb9996e, soft);
+    B(x, 0.62, z + 0.291, 0.731, 0.611, 0.128, putty, soft, [0.214, 0, 0]);
     for (const s of [-1, 1]) {
       B(x + s * 0.393, 0.54, z, 0.081, 0.073, 0.792, oak);
       for (const u of [-1, 1]) B(x + s * 0.377, 0.231, z + u * 0.266, 0.056, 0.532, 0.062, cedar);
     }
   }
+  // A cupped blade starts at the root, rises and bends out under its weight.
+  // Share the same indexed mesh with the smaller cuttings in the kitchen.
+  const blade = new T.BufferGeometry(),
+    verts = [],
+    indices = [];
+  for (let i = 0; i <= 7; i++) {
+    const s = i / 7,
+      span = 0.01 + Math.sin(Math.PI * s) ** 0.88;
+    for (let k = -1; k <= 1; k++) {
+      verts.push(k * span + 0.16 * s * s, 1.86 * s - 1.16 * s * s - 0.042 * Math.abs(k) * span, s * s);
+      const j = i * 3 + k + 1;
+      if (i && k > -1) indices.push(j - 4, j - 1, j, j - 4, j, j - 3);
+    }
+  }
+  blade.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  blade.setIndex(indices);
+  blade.computeVertexNormals();
+  const green = make({ roughness: 0.83, side: T.DoubleSide });
+  const terraCotta = new T.CylinderGeometry(0.277, 0.205, 0.504, 24);
   for (const [x, z] of [
     [-15.814, -5.269],
     [-15.418, -5.253],
@@ -547,23 +576,27 @@ export function villa(scene) {
   ]) {
     const y = z > 0 ? -0.46 : -0.016,
       t = 0.65 + 0.61 * rnd();
-    add(drum, x, y + 0.255 * t, z, 0.281 * t, 0.51 * t, 0.281 * t, 0x614737);
+    add(terraCotta, x, y + 0.252 * t, z, t, t, t, 0x7c503d, green);
+    add(drum, x, y + 0.489 * t, z, 0.288 * t, 0.054 * t, 0.288 * t, 0x88604b, green);
+    add(drum, x, y + 0.517 * t, z, 0.262 * t, 0.003 * t, 0.262 * t, 0x332423, green);
     for (let i = 0; i < 31; i++) {
-      const ang = i * 2.399,
-        sz = t * (0.193 + rnd() * 0.169),
-        a = 0.371 * (1 - sz) * rnd();
+      const angle = i * 2.399 + x,
+        tier = i / 30;
+      const width = t * (0.049 + rnd() * 0.047);
+      const spread = t * (0.234 + 0.29 * tier + 0.092 * rnd());
+      const rise = t * (0.81 - 0.48 * tier + 0.28 * rnd());
       add(
-        leaf,
-        x + a * Math.sin(ang),
-        y + 0.653 * t + rnd() * 0.39 * t,
-        z + a * Math.cos(ang),
-        sz * 0.41,
-        sz,
-        sz * 0.484,
-        0x526338,
-        wood,
-        [ang * 0.161, 0, ang * 0.084],
-        0.59 + rnd() * 0.639
+        blade,
+        x,
+        y + 0.518 * t,
+        z,
+        width,
+        rise,
+        spread,
+        [0x4b622e, 0x668035, 0x627334, 0x475935][i % 4],
+        green,
+        [0, angle, 0.22 * Math.cos(i * 13.659)],
+        0.63 + rnd() * 0.46
       );
     }
   }
@@ -641,17 +674,17 @@ export function villa(scene) {
     const g = new T.BufferGeometry(),
       positions = [],
       indices = [];
-    const N = 20,
-      K = 7;
+    const N = 52,
+      K = 9;
     for (let j = 0; j <= K; j++) {
       let v = j / K;
       for (let i = 0; i <= N; i++) {
         let u = i / N,
-          fold = u * Math.PI * 13 + 0.266 * Math.sin(v * 4);
+          fold = u * Math.PI * 11 + 0.38 * Math.sin(v * 4 + x) + 0.42 * Math.sin(u * 13 + x);
         positions.push(
           x + w * (u - 0.5) * (1 + 0.37 * (1 - v)) + 0.021 * Math.sin(4 * v),
           y + v * h + 0.014 * Math.sin(15 * u + 0.342) * (1 - v),
-          z + 0.041 * Math.cos(fold) + 0.014 * Math.sin(5 * u + v)
+          z + 0.034 * Math.cos(fold) + 0.019 * Math.sin(5 * u + v + x)
         );
         if (i * j) {
           const k = i + j * (N + 1);
@@ -698,21 +731,27 @@ export function villa(scene) {
     [-24.011, -2.126],
     [-22.089, -1.776]
   ]) {
-    for (let j = 0; j < 5; j++)
-      B(
-        x + (0.035 * rnd() - 0.017),
-        F + 0.79 + j * 0.039,
-        z,
-        0.273,
-        0.033,
-        0.201,
-        [0x4e3a2c, 0x9e744a, 0xb59872, 0x3f5148, 0x655137][j],
-        wood,
-        [0, rnd() * 0.502 - 0.251, 0]
-      );
+    for (let j = 0; j < 5; j++) {
+      const a = x + 0.035 * rnd() - 0.017,
+        yaw = rnd() * 0.502 - 0.251,
+        c = [0x4e3a2c, 0x9e744a, 0xb59872, 0x3f5148, 0x655137][j];
+      const y = F + 0.793 + j * 0.039;
+      const slab = (u, v, w, h, d, col, m = soft) =>
+        B(a + u * Math.cos(yaw), y + v, z - u * Math.sin(yaw), w, h, d, col, m, [0, yaw, 0]);
+      slab(0, 0, 0.262, 0.031, 0.192, j % 2 ? 0xcbba9b : 0xbfa681);
+      for (const s of [-1, 1]) slab(0, s * 0.0175, 0.273, 0.004, 0.201, c);
+      slab(-0.133, 0, 0.009, 0.036, 0.201, c);
+      slab(-0.105, 0.0198, 0.004, 0.001, 0.187, trim);
+      slab(-0.012, 0.02, 0.09, 0.001, 0.048, 0x997547, zinc);
+      for (let i = 0; i < 3; i++) {
+        const x0 = a - 0.012 * Math.cos(yaw) + (i - 1) * 0.011 * Math.sin(yaw);
+        const z0 = z + 0.012 * Math.sin(yaw) + (i - 1) * 0.011 * Math.cos(yaw);
+        B(x0, y + 0.0209, z0, i === 0 ? 0.064 : 0.039, 0.001, 0.003, 0xe0c799, zinc, [0, yaw, 0]);
+      }
+    }
   }
-  B(-23.391, 1.082, -0.809, 0.66, 0.119, 0.6, 0x71543d);
-  B(-23.391, 1.426, -0.542, 0.647, 0.636, 0.167, 0x745946);
+  B(-23.391, 1.082, -0.809, 0.66, 0.119, 0.6, 0x71543d, soft);
+  B(-23.391, 1.426, -0.542, 0.647, 0.636, 0.167, 0x745946, soft);
   add(drum, -23.391, 0.822, -0.809, 0.083, 0.431, 0.083, trim);
   B(-23.391, 0.616, -0.809, 0.53, 0.085, 0.56, trim);
   B(-23.372, 2.093, 5.131, 5.391, 3.118, 0.147, bark);
@@ -780,7 +819,7 @@ export function villa(scene) {
   B(-22.333, 2.219, 11.957, 0.268, 2.574, 0.231, oak);
   for (const x of [-24.337, -20.244]) {
     windowWall(x, 11.926, 3.951, 2.58, 4, false, G);
-    for (const k of [-1, 1]) B(x + 1.486 * k, 2.272, 11.721, 0.796, 2.429, 0.089, putty, soft);
+    for (const k of [-1, 1]) curtain(x + 1.486 * k, 1.042, 11.721, 0.714, 2.442);
   }
 
   for (let j = 0; j < 16; j++) {
@@ -985,6 +1024,11 @@ export function villa(scene) {
     B(x + 0.086, 0.496, z + 0.017, 0.136, 0.028, 0.222, 0x44524c, wood, [0, 0.38, 0]);
   }
   const ctx = {
+    blade,
+    green,
+    shade,
+    weave,
+    floor,
     B,
     add,
     rod,
@@ -1023,6 +1067,8 @@ export function villa(scene) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(b.p, 3));
     geometry.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3));
+    if (b.uv.length) geometry.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2));
+    if (m.aoMap === shade.texture) floorUV(geometry);
     if (m === patinated) {
       const uv = [];
       for (let j = 0; j < b.p.length; j += 3) uv.push(b.p[j] / 6.517, b.p[j + 2] / 5.707);

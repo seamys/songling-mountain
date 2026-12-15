@@ -9,7 +9,7 @@ export class Race {
   phase = 'ready';
   best = 0;
   newBest = false;
-  crash = '';
+  #impactDelay = 0;
   elapsed = 0;
   count = 0;
   mah = 0;
@@ -68,7 +68,7 @@ export class Race {
 
   reset(pad = this.#model.pad) {
     this.phase = 'ready';
-    this.crash = '';
+    this.#impactDelay = 0;
     this.newBest = false;
     this.count = this.elapsed = this.mah = this.#noticeLeft = 0;
     this.#model.reset(pad, courses[this.level]?.spawn);
@@ -102,7 +102,7 @@ export class Race {
     if (radio && (!radio.ready || radio.throttle > 0.08)) {
       return radio.ready || radio.lowRequired ? 'throttle' : 'unavailable';
     }
-    if (this.crash || this.finish) this.reset();
+    if (this.finish) this.reset();
     this.#rc = !!radio;
     // Restart an interrupted countdown, but resume a timed run in place.
     this.count = this.level >= 0 && !this.elapsed ? 3 : 0;
@@ -114,6 +114,15 @@ export class Race {
   #show(cue, seconds) {
     this.#notice = cue;
     this.#noticeLeft = seconds;
+  }
+
+  #contact(kind) {
+    // A held stick can keep the quad sliding along the same surface. Give
+    // feedback for the contact once without spamming the pilot every frame.
+    if (this.#impactDelay > 0) return '';
+    this.#impactDelay = 0.58;
+    this.#show(kind, 1.18);
+    return 'hit';
   }
 
   #countdown(dt) {
@@ -148,23 +157,24 @@ export class Race {
 
     const model = this.#model;
     this.#before.copy(model.position);
-    this.crash = model.step(dt, input, this.#rc);
+    this.#impactDelay = Math.max(0, this.#impactDelay - dt);
+    const contact = model.step(dt, input, this.#rc);
     this.elapsed += dt;
     const amps = (1.15 + 34 * input.throttle ** 2) * this.#currentScale;
     this.mah = Math.min(this.#capacity, this.mah + (amps * dt) / 3.6);
     // Contact with the world takes precedence over a gate in the same frame.
-    if (this.crash) {
-      this.phase = 'crashed';
-      return '';
+    if (contact) {
+      if (contact === '到达山谷边界') return this.#contact('boundary');
+      if (model.impact < 0.5) return '';
+      return this.#contact(contact === '触地' ? 'ground' : 'obstacle');
     }
     if (this.level < 0) return '';
 
     const outcome = this.#course.step(this.#before, model.position);
     switch (outcome) {
       case 'hit':
-        this.crash = '撞到门框';
-        this.phase = 'crashed';
-        break;
+        model.strikeGate(this.#before, this.#course.impact);
+        return this.#contact('rail');
       case 'gate':
         this.#show(outcome, 0.62);
         break;

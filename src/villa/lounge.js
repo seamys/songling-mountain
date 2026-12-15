@@ -59,26 +59,8 @@ export function lounge(ctx) {
     }
     add(g, x, y, z, 1, 1, 1, c, m, rot);
   }
-  function surface(m, freq, amount) {
-    m.customProgramCacheKey = () => String(freq);
-    m.onBeforeCompile = (s) => {
-      s.vertexShader =
-        'varying vec3 posRoom;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nposRoom=position;');
-      s.fragmentShader =
-        'varying vec3 posRoom;\n' +
-        s.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-        vec3 q=floor(posRoom*${freq.toFixed(1)});
-        float n=fract(sin(dot(mod(q,264.),vec3(9.827,3.457,7.315)))*14893.);
-        float w=sin(posRoom.x*1409.+posRoom.y*919.)*sin(posRoom.z*832.+posRoom.y*1557.);
-        diffuseColor.rgb*=1.+(n-.46)*${amount.toFixed(2)}+.082*w;`
-        );
-    };
-  }
-  surface(hide, 241, 0.207);
-  surface(felt, 339, 0.394);
+  ctx.weave(hide, true);
+  ctx.weave(felt);
   // Granite surround with irregularly laid stones and a recessed firebox.
   const f = -1.322;
   B(-14.245, 1.913, f, 0.123, 3.825, 1.896, 0x493f37, stone);
@@ -237,7 +219,7 @@ export function lounge(ctx) {
 
   // An old kilim on the floor. Rust and indigo bands have a slightly irregular
   // weave and the wool fringe is cut by hand.
-  const rug = make({ roughness: 1 });
+  const rug = make({ roughness: 1, aoMap: ctx.shade.texture });
   rug.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec2 rugXY;\n' +
@@ -267,7 +249,7 @@ export function lounge(ctx) {
       if(abs(k-.172)+abs(fract(a/.191)-.5)*.167<.042)c=terracotta;
       if(k<.086)c=terracotta;
       if(abs(k-.049)<.012||abs(k-.279)<.009||abs(k-.345)<.01)c=linen;
-      float warp=sin(456.*p.x)*sin(p.y*684.);
+      float warp=sin(456.*p.x)*sin(p.y*684.)*(1.-smoothstep(1.,3.,max(fwidth(p.x)*456.,fwidth(p.y)*684.)));
       c*=.925+.19*warp+.042*sin(31.*p.x)+.036*sin(15.*p.y);
       diffuseColor.rgb=c;`
       );
@@ -291,6 +273,7 @@ export function lounge(ctx) {
   const sx = -11.25;
   for (const x of [sx - 1.215, sx + 1.215])
     for (const z of [0.151, 0.876]) {
+      ctx.shade.foot(x, z, 0.091, 0.087);
       B(x, 0.105, z, 0.091, 0.216, 0.087, 0x483325);
       B(x, 0.044, z, 0.094, 0.029, 0.09, brass, brassware);
     }
@@ -414,6 +397,8 @@ export function lounge(ctx) {
   ];
   const chairRot = (r) => new T.Quaternion().setFromEuler(new T.Euler(r, angle, 0, 'YXZ'));
   for (const s of [-1, 1]) {
+    for (const base of [Q(0.33 * s, 0.031, 0.363), Q(0.334 * s, 0.031, -0.447)])
+      ctx.shade.foot(base[0], base[2], 0.057, 0.057);
     rod(Q(0.33 * s, 0.031, 0.363), Q(0.303 * s, 0.348, 0.245), 0.057, trim);
     rod(Q(0.334 * s, 0.031, -0.447), Q(0.316 * s, 0.71, -0.277), 0.056, trim);
     rod(Q(0.339 * s, 0.277, 0.367), Q(0.339 * s, 0.283, -0.364), 0.079, cedar);
@@ -435,6 +420,7 @@ export function lounge(ctx) {
     emissiveIntensity: 0.655,
     side: T.DoubleSide
   });
+  ctx.weave(pleat);
   add(new T.CylinderGeometry(0.182, 0.319, 0.391, 64, 1, true), lx, ly, lz, 1, 1, 1, 0xe0ba7d, pleat);
   hoop(lx, ly - 0.195, lz, 0.32, 0.007, 0x755432);
   hoop(lx, ly + 0.195, lz, 0.183, 0.008, 0x755432);
@@ -460,6 +446,7 @@ export function lounge(ctx) {
     for (const j of [-1, 1]) {
       const x = mx + i * 0.562,
         z = mz + j * 0.21 + i * 0.031;
+      ctx.shade.foot(x + 0.104 * i, z + 0.066 * j, 0.062, 0.062);
       rod([x, 0.389, z], [x + 0.104 * i, 0.027, z + 0.066 * j], 0.062, 0x66402b);
     }
   function book(x, y, z, w, h, d, c, a = 0) {

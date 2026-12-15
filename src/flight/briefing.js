@@ -1,3 +1,4 @@
+import { screenButton } from '../ui/fullscreen.js';
 import { findAircraft } from './aircraft.js';
 import { courses } from './gates.js';
 import { raceTime, two } from './osd.js';
@@ -7,17 +8,11 @@ export const put = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
 };
 
-export function launchTip({ phase, crash, level }, angle, rc, touch) {
+export function launchTip({ phase, level }, angle, rc, touch) {
   if (phase === 'finished')
     return level === courses.length - 1
       ? '选择另一条航线，或再次挑战个人最佳。'
       : '可以挑战下一关，或重飞本关刷新纪录。';
-  if (crash) {
-    if (crash === '撞到门框') return '提前减速，对准亮门中央再穿过。';
-    if (crash === '触地') return '提前拉起，贴地时减速并保持机身水平。';
-    if (crash === '到达山谷边界') return '已到地图边界，下一次请提前转向。';
-    return '下次提前减速，转弯时给机身多留一点空间。';
-  }
   if (phase === 'paused') return '可从当前位置继续。换关或回起点会清空本轮进度。';
   if (rc) return '先把油门拉到最低，解锁后缓推至半杆。';
   if (!angle) return '手动模式不会自动回平。初次飞行建议切换到「自稳」。';
@@ -32,6 +27,11 @@ export function launchTip({ phase, crash, level }, angle, rc, touch) {
 export function coaching(race, track, angle, rc, touch, minimal) {
   if (race.waiting) return '已解锁 · 油门缓推至半杆';
   if (minimal === 2) return '';
+  if (race.notice === 'rail') return '擦到门框 · 减速，重新对准第 ' + (track.passed + 1) + ' 门';
+  if (race.notice === 'ground')
+    return '触地 · ' + (rc ? '缓推油门' : touch ? '左杆上推' : '按 Shift 抬升') + '，继续飞行';
+  if (race.notice === 'obstacle') return '碰到障碍物 · 调整方向继续飞行';
+  if (race.notice === 'boundary') return '已到山谷边界 · 请转向';
   if (track?.behind) return '漏门了 · 绕回第 ' + (track.passed + 1) + ' 门前，再正向穿过';
   if (race.notice === 'miss') return '方向反了 · 从亮门正面穿过';
   if (!track || race.level !== 0 || race.best || !angle) return '';
@@ -71,6 +71,7 @@ export function createBriefing() {
         <button id="style" title="T 切换自稳与手动模式" aria-keyshortcuts="T"><span id="f-mode"></span><kbd>T</kbd></button>
         <button id="f-more" aria-controls="f-options" aria-expanded="false"><span class="f-long">图传与遥控器</span><span class="f-short">更多</span> <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7L10 13 16 7"/></svg></button>
         <div id="f-options">
+          ${screenButton()}
           <button id="device" title="J 遥控器校准" aria-keyshortcuts="J"><span id="f-device">遥控器</span><kbd>J</kbd></button>
           <button id="bind-radio" title="K 遥控器按键" aria-keyshortcuts="K" aria-haspopup="dialog">按键映射 <kbd>K</kbd></button>
           <button id="aspect" title="F 切换画幅" aria-keyshortcuts="F"><span id="f-aspect"></span><kbd>F</kbd></button>
@@ -164,13 +165,17 @@ export function createBriefing() {
 
   let lastCount = -1;
   function preflight(race, track, profile, angle, rc, touch, notice, summary) {
-    const { level, phase, finish, crash, newBest, elapsed, best } = race;
+    const { level, phase, finish, newBest, elapsed, best } = race;
     const paused = phase === 'paused';
     const status = finish
       ? newBest
         ? '新纪录'
         : '已完赛'
-      : crash || (paused ? '已暂停' : level < 0 ? '选择起飞点' : '准备起飞');
+      : paused
+        ? '已暂停'
+        : level < 0
+          ? '选择起飞点'
+          : '准备起飞';
     put(el('f-phase'), status);
     const phaseChange = hud.dataset.phase !== phase;
     if (phaseChange) hud.dataset.phase = phase;
@@ -187,22 +192,11 @@ export function createBriefing() {
       });
     }
     put(el('best'), best ? '最佳 ' + raceTime(best) : '');
-    put(
-      el('flight-time'),
-      finish || crash ? raceTime(elapsed) : two(elapsed / 60) + ':' + two(elapsed % 60)
-    );
+    put(el('flight-time'), finish ? raceTime(elapsed) : two(elapsed / 60) + ':' + two(elapsed % 60));
     put(el('f-tip'), launchTip(race, angle, rc, touch));
     if (el('next-race').hidden !== !finish) el('next-race').hidden = !finish;
     put(el('f-next'), level === courses.length - 1 ? '返回首关' : '下一关');
-    const action = finish
-      ? '再飞一次'
-      : crash
-        ? '重新试飞'
-        : paused
-          ? '继续飞行'
-          : level < 0
-            ? '开始飞行'
-            : '开始竞速';
+    const action = finish ? '再飞一次' : paused ? '继续飞行' : level < 0 ? '开始飞行' : '开始竞速';
     put(el('f-start'), action);
     const aircraft = findAircraft(profile.aircraft);
     put(

@@ -187,6 +187,7 @@ export function createCourse(scene) {
     crossing = V(),
     toward = V(),
     forward = V();
+  const impact = { fraction: 0, normal: V() };
   const ray = new T.Ray(),
     contact = V(),
     gates = [],
@@ -289,12 +290,31 @@ export function createCourse(scene) {
     const len2 = ray.direction.lengthSq();
     if (!len2) return '';
     ray.direction.normalize();
+    // Resolve the nearest rail, including sideways approaches to a rotated
+    // gate. Keep enough clearance that backing away never triggers a new hit.
+    let nearest = Infinity;
     for (const box of rails) {
-      if (
-        box.containsPoint(localA) ||
-        (ray.intersectBox(box, contact) && contact.distanceToSquared(localA) <= len2)
-      )
-        return 'hit';
+      if (box.containsPoint(localA)) {
+        if (!box.containsPoint(localB)) continue;
+        nearest = 0;
+        impact.normal.copy(ray.direction).negate();
+        break;
+      }
+      if (!ray.intersectBox(box, contact)) continue;
+      const d = contact.distanceToSquared(localA);
+      if (d > len2 || d >= nearest) continue;
+      nearest = d;
+      const n = impact.normal.set(0, 0, 0);
+      for (const axis of ['x', 'y', 'z']) {
+        if (abs(contact[axis] - box.min[axis]) < 1e-6) n[axis] = -1;
+        else if (abs(contact[axis] - box.max[axis]) < 1e-6) n[axis] = 1;
+      }
+      n.normalize();
+    }
+    if (Number.isFinite(nearest)) {
+      impact.fraction = max(0, (Math.sqrt(nearest) - 0.025) / Math.sqrt(len2));
+      impact.normal.applyQuaternion(g.node.quaternion);
+      return 'hit';
     }
     const eps = 1e-7;
     const ahead = localA.z > eps && localB.z <= eps,
@@ -323,5 +343,5 @@ export function createCourse(scene) {
       behind: toward.dot(g.dir) < -1e-7
     };
   }
-  return { reset, step, info, dispose };
+  return { reset, step, info, dispose, impact };
 }

@@ -56,6 +56,7 @@ function sprays() {
 }
 function crown() {
   const xyz = [],
+    rgb = [],
     uv = [],
     indices = [];
   // Curved silhouettes wrap around the trunk, with independently angled
@@ -65,7 +66,15 @@ function crown() {
       const f = j / 4,
         a = (Math.PI * k) / 3 + (f - 0.5) * 0.89;
       for (const y of [0, 1]) {
-        xyz.push(Math.cos(a) * (f - 0.5), y, Math.sin(a) * (f - 0.5));
+        const depth = f - 0.5;
+        const edge = Math.abs(depth);
+        const tint = (0.49 + 0.6 * y) * (0.84 + edge * 0.48);
+        rgb.push(tint * 0.92, tint, tint * (1.1 - y * 0.13));
+        xyz.push(
+          Math.cos(a) * depth,
+          y + edge * (0.074 * Math.sin(k * 3.4 + depth * 5)),
+          Math.sin(a) * depth
+        );
         uv.push(0.34 + 0.328 * (k === 1 ? 1 - f : f), 0.003 + 0.994 * y);
       }
       const i = xyz.length / 3 - 4;
@@ -76,6 +85,7 @@ function crown() {
   geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
+  geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3));
   return geo;
 }
 
@@ -96,14 +106,27 @@ export function canopy(scene, forest, sample, assets) {
   const stand = new T.Group();
   stand.name = '近景针叶林';
   scene.add(stand);
-  const trunk = new T.CylinderGeometry(0.003, 0.028, 1, 6);
-  trunk.translate(0, 0.46, 0);
+  // A flared foot, tapered shaft and textured bark keep the close stems
+  // grounded where the drone descends into a previously distant stand.
+  const trunk = new T.LatheGeometry(
+    [
+      [0.051, -0.05],
+      [0.031, 0.09],
+      [0.021, 0.39],
+      [0.003, 0.95]
+    ].map(([r, y]) => new T.Vector2(r, y)),
+    6
+  );
+  const uv = trunk.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, 0.092 + 0.041 * uv.getX(i), 0.055 + 0.16 * (Math.round(3 * uv.getY(i)) % 2));
   const batches = [
-    [trunk, new T.MeshLambertMaterial({ color: 0x684d3c })],
+    [trunk, new T.MeshLambertMaterial({ color: 0xb9c6b8, map: assets.conifers })],
     [
       crown(),
       new T.MeshBasicMaterial({
         map: assets.conifers,
+        vertexColors: true,
         side: T.DoubleSide,
         alphaTest: 0.37,
         alphaToCoverage: true

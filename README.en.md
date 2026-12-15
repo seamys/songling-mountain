@@ -43,6 +43,7 @@ Press `M` for the villa map. Click a room or choose a destination from 快速移
 | Interact | Press `E` or `F` near a door, seat, bed or car. Interact again to stand up or get out. |
 | Drive | Use `W` to drive forward, `S` to reverse and `A D` to steer. Hold `Space` to brake. Leave room on the driver's side and press `E` when stopped to get out. |
 | Change view | Press `V` to switch between first and third person, including the driver's view. Press `H` to hide or restore the interface. |
+| Fullscreen | Press `F11` for browser fullscreen. Where supported, toggle game fullscreen from the top right of the main menu or the FPV video and radio menu. |
 | Reset | Press `R` to return to the living room. While driving, this returns you and the car to the driveway. |
 | Touch | Use the left stick to walk or drive. Drag the view to look around. Tap the action button to interact and hold 刹车 (Brake) to stop. |
 
@@ -72,7 +73,7 @@ Open a course link below to go straight to the start, or press `1` through `6` w
 | `6` | [南坡 · 锯木场](https://seamys.github.io/songling-play/#fpv-6) (South Slope Sawmill) | 19 gates. Cross the mill floor, clear the kiln roof, descend between the chimneys and fly under the gantry crane. |
 | `0` | 自由飞行 (Free flight) | Explore without gates. Launch from 山居 (Villa), 镜湖 (Mirror Lake), 山巅 (Summit), 东湾 (East Bay), 旧桥 (Old Bridge) or 木场 (Sawmill). |
 
-Cross the cyan gates in order from the front. The finish gate is orange. If you miss one or cross it backwards, circle around and try again. Hitting a gate frame ends the attempt. The timer excludes the countdown and pauses.
+Cross the cyan gates in order from the front. The finish gate is orange. If you miss one or cross it backwards, circle around and try again. Glancing hits deflect the quad and hard impacts level it in place. After ground or water contact, hold `Shift`, push the left touch stick up or raise the throttle. A frame strike earns no gate credit. Line up and try that gate again. The clock, passed gates and battery usage carry on through contact. Press `R` for a full restart. The timer excludes the countdown and pauses.
 
 ### Flight controls
 

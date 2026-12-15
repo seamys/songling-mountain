@@ -7,7 +7,7 @@ export const defaults = Object.freeze({
   tips: true
 });
 const key = 'songling.preferences.v1';
-export const resolution = { smooth: 640000, balanced: 1090000, high: 2073600 };
+export const resolution = { smooth: 640000, balanced: 1440000, high: 3686400 };
 export function normalizeSettings(source) {
   const next = { ...defaults };
   if (!source || typeof source !== 'object') return next;

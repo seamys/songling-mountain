@@ -201,7 +201,7 @@ test('Gates reject misses and reverse crossings but accept a fast forward pass o
   assert.equal(race.track.passed, 1);
 });
 
-test('Hitting either upright, striking the crossbar or grazing the frame ends the run and retry resets the spawn', () => {
+test('Rail contacts stop before either upright or crossbar, and the same gate can be retried', () => {
   const { race, model, writes } = setup();
   for (const [from, to] of [
     [at(-half, 0, 3), at(-half, 0, -3)],
@@ -209,14 +209,23 @@ test('Hitting either upright, striking the crossbar or grazing the frame ends th
     [at(0, lake.height * 0.5, 2), at(0, lake.height * 0.5, -2)],
     [at(half - 1, 0, 0.1), at(half + 1, 0, 0.1)]
   ]) {
+    race.reset();
     launch(race);
     assert.deepEqual(model.position.toArray(), lake.spawn.slice(0, 3));
     model.position.copy(from);
     assert.equal(race.step(0.25, { ...hover, at: to }), 'hit');
-    assert.equal(race.phase, 'crashed');
-    assert.equal(race.crash, '撞到门框');
+    assert.equal(race.phase, 'running');
+    assert.equal(race.notice, 'rail');
     assert.equal(race.track.passed, 0);
-    assert.equal(race.flying, false);
+    assert.equal(race.flying, true);
+    const endpoint = model.position.clone();
+    assert.ok(endpoint.distanceTo(from) > 0 && endpoint.distanceTo(from) < to.distanceTo(from));
+    assert.ok(to.clone().sub(endpoint).dot(endpoint.clone().sub(from)) > 0);
+    assert.equal(race.step(0.1, { ...hover, at: from }), '');
+    assert.equal(race.step(0.3, { ...hover, at: at(0, 0, 2) }), '');
+    assert.equal(race.step(0.25, { ...hover, at: at(0, 0, -0.2) }), 'gate');
+    assert.equal(race.track.passed, 1);
+    assert.ok(Math.abs(race.elapsed - 0.9) < 1e-9);
   }
   assert.equal(writes.length, 0);
 });
@@ -225,8 +234,8 @@ test('An obstacle collision takes priority over a gate crossing in the same fram
   const { race } = setup();
   launch(race);
   assert.equal(race.step(0.25, { ...hover, at: at(0, 0, -1), collision: '碰到障碍物' }), '');
-  assert.equal(race.phase, 'crashed');
-  assert.equal(race.crash, '碰到障碍物');
+  assert.equal(race.phase, 'running');
+  assert.equal(race.elapsed, 0.25);
   assert.equal(race.track.passed, 0);
 });
 
@@ -236,6 +245,90 @@ test('Angle mode physics allow a straight pass through the first Mirror Lake gat
   for (let i = 0; i < 600 && !race.track.passed; i++) race.step(1 / 60, { ...hover, pitch: 1 });
   assert.equal(race.track.passed, 1);
   for (let i = 0; i < 240 && race.flying; i++) race.step(1 / 60, { ...hover, throttle: 0 });
-  assert.equal(race.crash, '触地');
-  assert.equal(race.phase, 'crashed');
+  assert.equal(race.phase, 'running');
+  assert.equal(race.track.passed, 1);
+  const time = race.elapsed,
+    used = race.mah;
+  const bottom = race.track.distance;
+  for (let i = 0; i < 85; i++) race.step(1 / 60, { ...hover, throttle: 1 });
+  assert.ok(race.track.distance < bottom);
+  assert.ok(race.elapsed > time && race.mah > used);
+  assert.equal(race.track.passed, 1);
+  race.pause();
+  race.start();
+  assert.equal(race.count, 0);
+  assert.equal(race.track.passed, 1);
+  race.reset();
+  assert.equal(race.track.passed, 0);
+  assert.equal(race.elapsed, 0);
+});
+
+test('A real upright strike bounces towards the entry side and leaves the clock running', () => {
+  const { model, race } = setup(0, true);
+  launch(race);
+  model.position.x += half;
+  let hit = false;
+  for (let i = 0; i < 240; i++) {
+    if (race.step(1 / 60, { ...hover, pitch: 1 }) === 'hit') {
+      hit = true;
+      break;
+    }
+  }
+  assert.ok(hit);
+  assert.equal(race.notice, 'rail');
+  assert.equal(race.track.passed, 0);
+  const z = model.position.z,
+    time = race.elapsed;
+  assert.ok(z > lake.points[0][2] && z < lake.points[0][2] + 1);
+  for (let i = 0; i < 10; i++) race.step(1 / 60, hover);
+  assert.ok(model.position.z > z);
+  assert.ok(race.flying && race.elapsed > time);
+});
+
+test('A grazing wall hit keeps tangential motion without allowing tunnelling', () => {
+  const model = quad(
+    () => 0,
+    () => [],
+    new Object3D(),
+    (x) => x > 100
+  );
+  model.reset(0, [98, 12, 80, 0]);
+  const controls = { ...hover, roll: 0.34, pitch: 0.8 };
+  let hit = false;
+  for (let i = 0; i < 300; i++) {
+    if (model.step(1 / 60, controls, false)) {
+      hit = true;
+      break;
+    }
+  }
+  assert.ok(hit);
+  const z = model.position.z;
+  for (let i = 0; i < 30; i++) {
+    model.step(1 / 60, controls, false);
+    assert.ok(model.position.x <= 100);
+  }
+  assert.ok(model.position.z < z - 1);
+});
+
+test('An inverted Acro landing levels the quad without resetting its mode, pad or radio', () => {
+  const model = quad(
+    () => 0,
+    () => [],
+    new Object3D()
+  );
+  const race = new Race({ model, course: createCourse(new Scene()) });
+  race.select(-1);
+  race.reset(2);
+  model.position.set(200, 0.18, 200);
+  model.level();
+  model.rotation.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
+  race.start({ ready: true, throttle: 0 });
+  race.step(0.03, hover);
+  assert.ok(race.flying);
+  assert.equal(model.pad, 2);
+  assert.equal(model.angle, false);
+  assert.ok(new Vector3(0, 1, 0).applyQuaternion(model.rotation).y > 0.99);
+  race.step(0.4, { ...hover, throttle: 0.8 });
+  assert.ok(model.position.y > 1);
+  assert.equal(model.position.x, 200);
 });

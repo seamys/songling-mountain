@@ -17,8 +17,8 @@ const zones = {
 };
 export function lighting(scene, house, renderer) {
   let shadowKey = '';
-  const sun = new T.DirectionalLight(0xffe4b9, 4.63);
-  const hemi = new T.HemisphereLight(0xe3edff, 0xb8935f, 1.17);
+  const sun = new T.DirectionalLight(0xffe1b8, 4.38);
+  const hemi = new T.HemisphereLight(0xd4e7ff, 0xaa8664, 1.17);
   scene.add(hemi, sun, sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(3072, 3072);
@@ -96,7 +96,7 @@ export function lighting(scene, house, renderer) {
     const indoors = p.x > -26.453 && p.x < 2.37 && p.z > -3.04 && p.z < 12 && p.y < 4.48;
     homeLight(p);
     renderer.toneMappingExposure = inside ? 1.312 : indoors ? 1.366 : 1.18;
-    hemi.intensity = inside ? 1.39 : indoors ? 1.47 : 1.248;
+    hemi.intensity = inside ? 1.26 : indoors ? 1.17 : 1.19;
     const tag = far
       ? 'all'
       : inside

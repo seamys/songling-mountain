@@ -2,6 +2,7 @@ import * as T from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { stream } from '../core/generation.js';
 import { avoid, noise, waterY } from './height.js';
+import { surfaceRelief } from './rock.js';
 
 const { abs, cos, sin, floor, min, max, hypot, PI } = Math;
 const radius = 0.178;
@@ -69,10 +70,12 @@ function stoneMaterial(assets) {
       );
     s.fragmentShader =
       varyings +
+      surfaceRelief +
       'uniform sampler2D cliffMap,wallMap;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
       #include <color_fragment>
       vec3 P=cliffPoint;
       vec3 W=cliffNormal*cliffNormal;
@@ -90,10 +93,21 @@ function stoneMaterial(assets) {
       float edge=min(.43,fwidth(bed));
       float split=(1.-smoothstep(.011,.041+edge,seam))*(1.-smoothstep(.02,.24,edge))*smoothstep(.04,.27,stone.g);
       float lichen=smoothstep(.21,.45,stone.g+.47*grain)*smoothstep(.21,.88,cliffNormal.y);
+      float grit=.012*grain+.086*stone.g+.144*schist-.032*split;
+      float oxide=smoothstep(.28,.64,schist+.16*grain)*(1.-lichen);
+      diffuseColor.rgb*=mix(vec3(.93,.95,1.),vec3(1.17,.87,.63),oxide);
       diffuseColor.rgb*=clamp(.14+2.94*stone+.87*grain,vec3(.28),vec3(1.76));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.64,.34),lichen*.76)*(1.-.47*split)*clamp(.56+1.63*schist,.56,1.43);
     `
-      );
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        #include <normal_fragment_maps>
+        vec3 bumped=reliefNormal(normal,-vViewPosition,grit);
+        normal=normalize(mix(bumped,normal,smoothstep(48.,141.,length(vViewPosition))));
+      `
+        );
   };
   return material;
 }

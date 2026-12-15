@@ -1106,3 +1106,81 @@ body.airborne:has(#journey-flash:not([hidden])) #f-coach {
   font-size: 12px;
   border-radius: 4px;
 }
+
+#basecamp [data-screen] {
+  position: absolute;
+  top: max(4%, env(safe-area-inset-top));
+  right: max(5%, env(safe-area-inset-right));
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  background: #081c19b8;
+  border: 1px solid #f7dcaa42;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+#basecamp [data-screen]:hover {
+  background: #142d27;
+  color: var(--gold);
+}
+[data-screen] svg {
+  width: 17px;
+  height: 17px;
+}
+[data-screen][aria-pressed='false'] path:last-child,
+[data-screen][aria-pressed='true'] path:first-child {
+  display: none;
+}
+[data-screen] kbd {
+  color: var(--muted);
+  font-size: 11px;
+}
+.screen-notice {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  background: #142d27;
+  color: var(--ivory);
+  font-size: 14px;
+  padding: 10px 15px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+#flight #f-options {
+  max-height: calc(100dvh - 85px);
+  overflow-y: auto;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  [data-screen] kbd {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #basecamp [data-screen] {
+    padding: 11px;
+    top: max(16px, env(safe-area-inset-top));
+    right: 6%;
+  }
+  #basecamp [data-screen] span {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .bc-caption {
+    display: none;
+  }
+  #basecamp [data-screen] {
+    top: auto;
+    bottom: 4%;
+    padding: 10px;
+  }
+  #basecamp [data-screen] span,
+  #basecamp [data-screen] kbd {
+    display: none;
+  }
+}

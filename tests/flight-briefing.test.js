@@ -15,7 +15,9 @@ test('First launch describes the active control scheme and avoids promising alti
   assert.match(launchTip(lake, true, true, false), /最低.*半杆/);
   assert.doesNotMatch(launchTip(lake, false, false, false), /保持高度/);
   assert.match(launchTip({ phase: 'paused' }, true, false, false), /清空/);
-  assert.match(launchTip({ crash: '撞到门框' }, true, false, false), /减速/);
+  assert.match(coaching({ notice: 'rail' }, { passed: 2 }, true, false, false, 0), /减速.*第 3 门/);
+  assert.match(coaching({ notice: 'ground' }, null, true, false, false, 0), /Shift/);
+  assert.match(coaching({ notice: 'ground' }, null, true, true, false, 0), /油门/);
 });
 
 test('Guidance responds to the actual missed-gate side, disables with the OSD, and distinguishes the radio wait', () => {

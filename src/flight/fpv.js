@@ -12,7 +12,15 @@ import { clamp, smooth } from '../world/land.js';
 
 const { abs, round, sin, exp } = Math;
 const labels = ['清晰图传', '模拟图传', '强干扰'];
-const notices = { go: 'GO!', gate: 'GATE +1', miss: 'MISSED' };
+const notices = {
+  go: 'GO!',
+  gate: 'GATE +1',
+  miss: 'MISSED',
+  rail: 'GATE HIT',
+  boundary: 'TURN BACK',
+  ground: 'PULL UP',
+  obstacle: 'IMPACT'
+};
 function stored(key, fallback) {
   try {
     return localStorage.getItem('songling.fpv.' + key) ?? fallback;
@@ -401,11 +409,11 @@ export function createFlight({
       const input = rc ? s : keyboardInput();
       const cue = race.step(dt, input);
       if (!race.flying) {
-        if (race.crash) staticBurst = 0.86;
         stopFeedback();
       } else if (race.phase === 'running' && cue !== 'go') {
         audio.rotors(input.throttle, true);
       }
+      if (cue === 'hit') staticBurst = Math.min(0.81, 0.14 + model.impact * 0.051);
       if (cue) audio.race(cue);
       if (cue === 'gate' || cue === 'finish') onProgress?.('gate');
       if (cue === 'finish') {
@@ -415,6 +423,30 @@ export function createFlight({
     }
     display(model.render(camera), s);
   }
+  // Only consume controls that the simulator actually uses. F11 and other
+  // browser shortcuts must keep their native behavior during a race.
+  const controls = new Set([
+    'escape',
+    'g',
+    ' ',
+    'r',
+    'n',
+    't',
+    'b',
+    'f',
+    'h',
+    'j',
+    'p',
+    'k',
+    'w',
+    's',
+    'a',
+    'd',
+    'q',
+    'e',
+    'shift',
+    'c'
+  ]);
   function key(e, k) {
     if (panel?.active || bindings.active) return;
     if (k === 'escape' && radio.configuring) {
@@ -425,7 +457,7 @@ export function createFlight({
     }
     if (
       radio.configuring ||
-      k === 'tab' ||
+      (!controls.has(k) && !(/^[0-9]$/.test(k) && +k <= courses.length)) ||
       (e.target.tagName === 'BUTTON' && (k === 'enter' || k === ' '))
     )
       return;

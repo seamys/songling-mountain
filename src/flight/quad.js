@@ -29,6 +29,7 @@ export function quad(sample, nearTrees, car, solidAt) {
     rate = V(),
     lift = V(),
     next = V(),
+    normal = V(),
     euler = new T.Euler(0, 0, 0, 'YXZ');
   const home = V(),
     carLocal = V(),
@@ -40,6 +41,7 @@ export function quad(sample, nearTrees, car, solidAt) {
     pad = 0,
     elapsed = 0,
     thrust = 0,
+    impact = 0,
     reason = '';
   let tilt, fov, response, dragScale, linear, cubic, radioRate, keyboardRate;
   function configure(value) {
@@ -95,7 +97,7 @@ export function quad(sample, nearTrees, car, solidAt) {
     home.copy(p);
     v.setScalar(0);
     rate.setScalar(0);
-    roll = pitch = elapsed = thrust = 0;
+    roll = pitch = elapsed = thrust = impact = 0;
     yaw = spawn ? spawn[3] : a;
     reason = '';
     q.setFromAxisAngle(up, yaw);
@@ -111,11 +113,36 @@ export function quad(sample, nearTrees, car, solidAt) {
     }
     rate.setScalar(0);
   }
+  // Resolve just the incoming component. Glancing contact keeps the pilot's
+  // lateral momentum. A hard stop levels the frame without changing modes.
+  function deflect(n, grounded = false) {
+    const approach = max(0, -v.dot(n));
+    impact = max(impact, approach);
+    const unstable = grounded && lift.y < 0.55;
+    const hard = approach > 5.4 || unstable;
+    const rebound = approach < 0.9 ? 0 : Math.min(4.8, approach * (grounded ? 0.16 : 0.32));
+    v.addScaledVector(n, approach);
+    if (hard) v.multiplyScalar(grounded ? 0.38 : 0.65);
+    v.addScaledVector(n, rebound);
+    if (hard) {
+      if (!angle) yaw = euler.setFromQuaternion(q, 'YXZ').y;
+      roll = pitch = 0;
+      q.setFromAxisAngle(up, yaw);
+      rate.setScalar(0);
+    }
+  }
+  // Only the current gate is solid. Back off along the tested segment so a
+  // frame strike cannot move the quad through a wall or across the gate.
+  function strikeGate(before, hit) {
+    p.lerpVectors(before, p, hit.fraction);
+    deflect(hit.normal);
+  }
   const curve = (u) => linear * u + cubic * u * u * u;
   function step(dt, s, rc) {
     const n = Math.ceil(dt * 160),
       h = dt / n;
     reason = '';
+    impact = 0;
     for (let i = 0; i < n; i++) {
       elapsed += h;
       if (angle) {
@@ -158,27 +185,50 @@ export function quad(sample, nearTrees, car, solidAt) {
       v.clampLength(0, 49);
       next.copy(p).addScaledVector(v, h);
       if (hypot(next.x, next.z) > 9950 || next.y > 3600) {
+        normal.set(-next.x, 0, -next.z).normalize();
+        if (next.y > 3600) normal.set(0, -1, 0);
+        deflect(normal);
         reason = '到达山谷边界';
         break;
       }
       const floor = ground(next.x, next.z) + 0.178;
       if (next.y < floor) {
-        if (v.y < -5.4 || lift.y < 0.55 || hypot(v.x, v.z) > 7) {
-          reason = '触地';
-          break;
+        if (v.y < -2.2 || lift.y < 0.55 || hypot(v.x, v.z) > 7) reason = '触地';
+        if (floor > p.y + 0.025) {
+          // A rising slope should shed speed rather than catapulting the quad.
+          normal
+            .set(
+              ground(p.x - 0.17, p.z) - ground(p.x + 0.17, p.z),
+              0.34,
+              ground(p.x, p.z - 0.17) - ground(p.x, p.z + 0.17)
+            )
+            .normalize();
+          deflect(normal, true);
+          next.copy(p).addScaledVector(v, h);
+          next.y = max(next.y, ground(next.x, next.z) + 0.178);
+        } else {
+          deflect(up, true);
+          next.y = floor;
         }
-        next.y = floor;
-        v.y = max(0, v.y);
         v.x *= exp(-9 * h);
         v.z *= exp(-9 * h);
       }
       if (solid(next.x, next.y, next.z)) {
+        // Probe the three face directions only on contact. Slide along the
+        // clear axes, or fall back to the last safe point at a corner.
+        normal.set(0, 0, 0);
+        if (!solid(p.x, next.y, next.z)) normal.x = Math.sign(p.x - next.x);
+        if (!solid(next.x, p.y, next.z)) normal.y = Math.sign(p.y - next.y);
+        if (!solid(next.x, next.y, p.z)) normal.z = Math.sign(p.z - next.z);
+        if (normal.lengthSq() === 0) normal.subVectors(p, next);
+        deflect(normal.normalize());
         reason = '碰到障碍物';
-        break;
+        next.copy(p).addScaledVector(v, h);
+        if (solid(next.x, next.y, next.z) || next.y < ground(next.x, next.z) + 0.178) break;
       }
       p.copy(next);
     }
-    if (reason) v.setScalar(0);
+
     return reason;
   }
   function render(camera) {
@@ -212,6 +262,10 @@ export function quad(sample, nearTrees, car, solidAt) {
     configure,
     reset,
     step,
+    strikeGate,
+    get impact() {
+      return impact;
+    },
     level,
     render,
     get angle() {

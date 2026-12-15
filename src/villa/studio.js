@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { loadStudioBytes } from '../core/resources.js';
 import { loadModel } from './room.js';
+import { finishTimber } from './finishes.js';
 import { openStudy } from './cut.js';
 function finishes(house, wood, stone) {
   for (const tex of [stone, wood])
@@ -11,26 +12,28 @@ function finishes(house, wood, stone) {
     }
   house.traverse((o) => {
     if (!o.isMesh || !o.material.userData.substrate) return;
-    const stonework = o.material.userData.substrate === 'rock',
-      tex = stonework ? stone : wood;
-    if (!tex) return;
+    if (o.material.userData.substrate === 'wood') {
+      if (wood) finishTimber(o.material, wood);
+      return;
+    }
+    if (!stone) return;
     const geo = o.geometry,
       n = geo.attributes.normal,
       p = geo.attributes.position,
       uv = [];
     for (let j = 0; j < p.count; j++) {
-      let a = Math.abs(n.getX(j)),
+      const a = Math.abs(n.getX(j)),
         b = Math.abs(n.getY(j)),
         c = Math.abs(n.getZ(j));
-      let x = p.getX(j),
+      const x = p.getX(j),
         y = p.getY(j),
         z = p.getZ(j);
-      uv.push((a > c ? z : x) * 0.543, (b > 0.6 ? (a > c ? x : z) : y) * (stonework ? 0.563 : 1.321));
+      uv.push((a > c ? z : x) * 0.543, (b > 0.6 ? (a > c ? x : z) : y) * 0.563);
     }
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-    let m = o.material;
-    m.bumpMap = tex;
-    m.bumpScale = stonework ? 0.028 : 0.005;
+    const m = o.material;
+    m.bumpMap = stone;
+    m.bumpScale = 0.16;
     m.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <color_fragment>',

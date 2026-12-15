@@ -143,6 +143,22 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
         one(['#b2aaa3', '#f9ece4', '#8a867f', '#64615f', '#eadad3', '#fdf3eb', '#c2b5a7'])
       );
     }
+    // Hairline cracks follow the main striations without consuming planting draws.
+    const fissure = stream('grove', 2, -1);
+    for (let i = 0; i < 460; i++) {
+      let x = fissure() * 256,
+        y = fissure() * 576 - 64;
+      let w = 0.32 + fissure() * 1.83;
+      for (let j = 0; j < 6; j++) {
+        const u = x + (fissure() - 0.5) * 3.8,
+          v = y + 1 + fissure() * 12;
+        stroke(x, y, u, v, w, 'rgba(52,45,37,.49)');
+        stroke(x + w, y, u + w, v, w * 0.54, 'rgba(255,250,227,.37)');
+        x = u;
+        y = v;
+        w *= 0.88;
+      }
+    }
     const t = tex();
     t.wrapS = t.wrapT = T.RepeatWrapping;
     return t;
@@ -340,7 +356,7 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
           [0.956, 0.07]
         ]
       : [
-          [-0.024, 1.64],
+          [-0.055, 1.68],
           [0.019, 1.28],
           [0.078, 1.05],
           [0.22, 0.88],
@@ -428,8 +444,8 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
       V(0.5, 0, 0),
       V(0.5, 1, 0),
       V(-0.5, 1, 0),
-      C(0xffffff, 0.48),
-      C(0xffffff, 1.27),
+      C(0xd7e6e2, 0.48),
+      C(0xfffff4, 1.19),
       u + 0.002,
       u + 0.248,
       v + 0.005,
@@ -999,9 +1015,11 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
            vec2 branchUV=vMapUv;
            vec4 j=texture2D(spray,vec2(.345+.224*branchUV.x,.247+branchUV.y*.49));
            float mottled=dot(j.rgb,vec3(.33,.54,.13));
-           diffuseColor.rgb*=vec3(.926,.956,1.07)*(.441+min(mottled*7.1,2.34)+.13*j.a);
-           if(j.a<.157&&branchUV.y>.29)discard;
-           normal=normalize(normal*.746+mat3(viewMatrix)*vec3(0.,.59,0.));
+           // Preserve the fine alpha-to-coverage boundary of the blades.
+           float tip = smoothstep(.03,.93,branchUV.y);
+           diffuseColor.rgb*=mix(vec3(.47,.52,.50),vec3(1.04,1.01,.88),tip)
+               *(.55+min(mottled*4.8,1.21)+.11*j.a);
+           normal=normalize(normal*faceDirection*.63+mat3(viewMatrix)*vec3(0.,.77,0.));
          `
             );
         };
@@ -1018,9 +1036,18 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
          #include <normal_fragment_begin>
          vec4 tw=texture2D(bough,vMapUv);
          float luma=dot(tw.rgb,vec3(.26,.62,.12));
-         if(tw.a<.164&&vMapUv.y>.46)discard;
-         diffuseColor.rgb*=vec3(.914,.986,1.163)*(.297+min(1.63,luma*3.32)+tw.a*.156);
-         normal=normalize(normal*.705+mat3(viewMatrix)*vec3(0.,.733,0.));
+         float tip=smoothstep(.1,.89,vMapUv.y);
+         float coverage=tw.a+.90*(1.-smoothstep(.21,.65,vMapUv.y));
+         #ifdef ALPHA_TO_COVERAGE
+           diffuseColor.a*=smoothstep(.035,.33,coverage);
+           if(diffuseColor.a<.02)discard;
+         #else
+           if(coverage<.14)discard;
+         #endif
+         diffuseColor.rgb*=mix(vec3(.59,.74,.77),vec3(.96,.98,1.05),tip)
+          *(.38+min(1.51,luma*2.95)+tw.a*.17);
+         // Keep the sky-facing side consistent across opposing views.
+         normal=normalize(normal*faceDirection*.68+mat3(viewMatrix)*vec3(0.,.84,0.));
        `
           );
       };
@@ -1034,13 +1061,23 @@ export function grove(scene, height, avoid = () => false, assets, plots = []) {
       mat.color.setRGB(0.653, 0.785, 0.865);
       mat.onBeforeCompile = (s) => {
         s.uniforms.crust = { value: assets.granite };
+        s.vertexShader =
+          'varying float trunkLevel;\n' +
+          s.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\ntrunkLevel=position.y;'
+          );
         s.fragmentShader =
-          'uniform sampler2D crust;\n' +
+          'varying float trunkLevel; uniform sampler2D crust;\n' +
           s.fragmentShader.replace(
             '#include <color_fragment>',
             `#include <color_fragment>
          vec3 crack=texture2D(crust,vMapUv*vec2(.64,1.8)).rgb;
-         diffuseColor.rgb*=.52+crack*1.99;`
+         float foot=1.-smoothstep(.002,.094,trunkLevel+.037*(crack.g-.16));
+         diffuseColor.rgb*=.60+crack*1.89;
+         diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.57,.52),foot);
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.054,.068,.028),
+            .45*foot*smoothstep(.15,.39,crack.g));`
           );
       };
     }

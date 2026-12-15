@@ -154,10 +154,30 @@ async function exercise(offline) {
       await press('Space');
       await wait('#flight-time', '00:01');
       await snap('lake');
+      // F11 belongs to the browser even when the flight controller has focus.
+      assert.equal(
+        await page.evaluate(() =>
+          document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'F11', code: 'F11' })
+          )
+        ),
+        true
+      );
       await page.keyboard.down('w');
       await wait('#lap', '1/10');
       await page.keyboard.up('w');
       await snap('pass');
+      const firstTime = await page.textContent('#flight-time');
+      await page.keyboard.down('c');
+      await page.waitForFunction(() => parseFloat(document.getElementById('agl').textContent) < 0.3);
+      await page.waitForTimeout(450);
+      await page.keyboard.up('c');
+      await page.keyboard.down('Shift');
+      await page.waitForFunction(() => parseFloat(document.getElementById('agl').textContent) > 4);
+      await page.keyboard.up('Shift');
+      assert.equal(await page.textContent('#lap'), '1/10');
+      assert.ok((await page.textContent('#flight-time')) > firstTime);
+      console.log(name, 'F11 passed through, water contact and takeoff preserved the race');
       await press('p');
       await page.waitForSelector('dialog#quad-config[open]');
       await page.waitForSelector('#flight:not(.running)', { state: 'attached' });

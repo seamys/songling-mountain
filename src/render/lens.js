@@ -1,3 +1,6 @@
+import { aerialPerspective } from './atmosphere.js';
+import { sunlight } from '../world/land.js';
+import { highlightPass } from './diffusion.js';
 import { url } from '../core/resources.js';
 import { sceneScale } from './quality.js';
 import * as T from 'three';
@@ -158,7 +161,7 @@ function makeReceiver(renderer, quad, ortho, screen, grade) {
   };
 }
 
-export function makeLens(renderer, scene, camera) {
+export function makeLens(renderer, scene, camera, clouds) {
   const full = new T.Scene(),
     ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const size = new T.Vector2();
@@ -169,6 +172,10 @@ export function makeLens(renderer, scene, camera) {
     samples: capable ? 4 : 0
   });
   const u = {
+    weatherMap: { value: clouds },
+    toward: { value: sunlight },
+    nearHalo: { value: null },
+    wideHalo: { value: null },
     sunShadow: { value: null },
     shadowClip: { value: new T.Matrix4() },
     eyeMatrix: { value: camera.matrixWorld },
@@ -186,7 +193,7 @@ export function makeLens(renderer, scene, camera) {
     depthWrite: false,
     vertexShader: `varying vec2 px;
  void main(){px=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform sampler2D beauty,zMap;
+    fragmentShader: `uniform sampler2D beauty,zMap,nearHalo,wideHalo;
  #ifdef FPV_SENSOR
    #include <tonemapping_pars_fragment>
  #endif
@@ -195,6 +202,7 @@ export function makeLens(renderer, scene, camera) {
  uniform float amt,focus,strength;
  uniform highp sampler2DShadow sunShadow;
  uniform mat4 shadowClip,eyeMatrix;
+ ${aerialPerspective}
  varying vec2 px;
  float metric(vec2 p){
    float z=texture2D(zMap,p).x;
@@ -210,7 +218,7 @@ export function makeLens(renderer, scene, camera) {
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    float phase=grain*2.4;
    vec2 dir=vec2(cos(phase),sin(phase));
-   vec3 glow=vec3(0.),focal=col;
+   vec3 focal=col;
    float disk=focus>10.?clamp(40.*(1./z-1./focus),0.,4.):focus<0.?2.24*(1.-smoothstep(11.,24.,z)):0.;
    disk*=.000946/frame.y;
    for(int j=0;j<10;j++){
@@ -221,15 +229,15 @@ export function makeLens(renderer, scene, camera) {
     float a=surface(z,scale,stepPx);
     float b=surface(z,scale,-stepPx);
     occ+=max(.0,a+b);
-    vec3 halo=texture2D(beauty,px+stepPx*frame*1.66).rgb;
-    glow+=max(vec3(0.),min(halo,vec3(3.))-vec3(.58));
+
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
    }
    float loss=min(.56,occ*.078)*(1.-smoothstep(62.,410.,z));
    if(disk>.16)col=focal/11.;
    col*=1.-loss*amt;
+   vec3 eyeD=mat3(eyeMatrix)*vec3((px-.5)*vec2(frame.y/frame.x,1.)*lens.z,-1.);
+   col=airLight(col,eyeD,z,lens.y);
    if(strength>.001){
-     vec3 eyeD=mat3(eyeMatrix)*vec3((px-.5)*vec2(frame.y/frame.x,1.)*lens.z,-1.);
      float reach=min(focus>10.?63.:11.,z);
      vec3 start=(shadowClip*eyeMatrix[3]).xyz;
      vec3 march=(shadowClip*vec4(eyeD,0.)).xyz*reach/18.;
@@ -239,16 +247,24 @@ export function makeLens(renderer, scene, camera) {
        if(all(lessThan(abs(l.xy-.5),vec2(.497)))&&l.z<1.&&l.z>.0)
         sunshine+=texture(sunShadow,l);
      }
-     float toward=max(.0,dot(normalize(eyeD),normalize(vec3(.56,.781,-.97))));
+     float intoSun=max(.0,dot(normalize(eyeD),toward));
      float d=reach*strength;
      col=col*exp(-.0027*d)+vec3(.54,.639,.748)*.000271*d;
-     col+=vec3(1.,.783,.459)*sunshine*d*.000034*(.85+3.3*pow(toward,3.));
+     col+=vec3(1.,.783,.459)*sunshine*d*.000034*(.85+3.3*pow(intoSun,3.));
    }
-   col+=glow*vec3(.0091,.0081,.0074)*amt;
+   // Filter the large halo again at its native texel scale.
+   vec2 haloStep=.81/vec2(textureSize(wideHalo,0));
+   vec3 bloom=texture2D(wideHalo,px+haloStep).rgb+texture2D(wideHalo,px-haloStep).rgb+
+    texture2D(wideHalo,px+vec2(haloStep.x,-haloStep.y)).rgb+texture2D(wideHalo,px+vec2(-haloStep.x,haloStep.y)).rgb;
+   col+=vec3(1.,.94,.859)*(.049*texture2D(nearHalo,px).rgb+.019*bloom);
+   // Separate cool shade and warm direct light without tinting the sky.
+   float light=dot(col,vec3(.2126,.7152,.0722));
+   float shade=(1.-smoothstep(.015,.155,light))*(1.-smoothstep(40.,146.,z));
+   col*=mix(vec3(1.),vec3(.91,1.016,1.113),shade);
    vec2 e=2.*px-1.;
-   col*=1.-.122*dot(e,e)*amt;
+   col*=1.-.111*dot(e,e)*amt;
    col=mix(vec3(dot(col,vec3(.27,.56,.17))),col,1.-.106*amt);
-   col*=mix(vec3(1.043,1.,.963),vec3(1.),smoothstep(23.,110.,z));
+   col*=mix(vec3(1.023,1.,.977),vec3(1.),smoothstep(23.,110.,z));
    #ifdef FPV_SENSOR
      // Three disables screen tone mapping for offscreen targets.
      gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(col),1.));
@@ -260,12 +276,15 @@ export function makeLens(renderer, scene, camera) {
    vec3 seed=fract(gl_FragCoord.xyx*vec3(.12337,.10486,.10943));
    seed+=dot(seed,seed.yzx+32.71);
    float noiseV=fract((seed.x+seed.y)*seed.z);
-   gl_FragColor.rgb+=((noiseV-.5)*.012+vec3(.011,.017,.022))*amt;
+   gl_FragColor.rgb+=((noiseV-.5)*.008+vec3(.01,.016,.019))*amt;
    gl_FragColor.rgb=mix(gl_FragColor.rgb,(gl_FragColor.rgb-.385)*1.04+.385,amt);
  }`
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat);
   full.add(quad);
+  const diffusion = highlightPass(renderer, full, ortho, quad, buffer);
+  u.nearHalo.value = diffusion.narrow;
+  u.wideHalo.value = diffusion.wide;
   let receive;
   return function expose(far, sun, dist, inside, video = null) {
     if (!video && (!capable || far)) {
@@ -282,6 +301,7 @@ export function makeLens(renderer, scene, camera) {
     u.strength.value = sun.castShadow && camera.position.length() < 70 ? (inside ? 1.23 : 0.72) : 0;
     renderer.setRenderTarget(buffer);
     renderer.render(scene, camera);
+    diffusion.draw();
     renderer.setRenderTarget(null);
     u.sunShadow.value = sun.shadow.map?.depthTexture;
     u.shadowClip.value.copy(sun.shadow.matrix);
@@ -430,6 +450,7 @@ export function reflectLake(renderer, scene, camera, elevation) {
     varying float depthM;
     uniform float lakeTime;
   `;
+  lake.receiveShadow = true;
   material.onBeforeCompile = (s) => {
     s.uniforms.valleyImage = { value: frame.texture };
     s.uniforms.mirrorMatrix = { value: X };
@@ -458,9 +479,14 @@ export function reflectLake(renderer, scene, camera, elevation) {
     s.fragmentShader =
       shared +
       'uniform sampler2D valleyImage, waveTile; uniform float activeLake;\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
+      s.fragmentShader
+        .replace(
+          '#include <shadowmap_pars_fragment>',
+          '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>'
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
         vec3 eye=normalize(vViewPosition);
         float rangeM=length(vViewPosition);
         vec2 wind=mat2(.8,.6,-.6,.8)*surf;
@@ -469,23 +495,32 @@ export function reflectLake(renderer, scene, camera, elevation) {
         vec3 chop=texture2D(waveTile,wind*.067-gust.rg*.12-vec2(.075,.009)*lakeTime).rgb*2.-1.;
         vec3 fine=texture2D(waveTile,crossWind*.273+gust.gb*.25-vec2(.135,.022)*lakeTime).rgb*2.-1.;
         float nearBank=1.-smoothstep(.5,9.,depthM);
-        float breeze=.47+.82*gust.b+.36*nearBank;
-        vec2 slope=swell+breeze*(mat2(.8,-.6,.6,.8)*chop.rg*.068+mat2(.96,.28,-.28,.96)*fine.rg*.047);
+        // Short ripples disappear into the mip chain in an aerial view.
+        // Longer wind rows keep their direction and break up distant reflections.
+        vec3 rows=texture2D(waveTile,wind*vec2(.0084,.0049)+gust.rg*.097-vec2(.011,.004)*lakeTime).rgb*2.-1.;
+        float breeze=.43+1.05*gust.b+.18*nearBank;
+        vec2 slope=swell+breeze*(mat2(.8,-.6,.6,.8)*(chop.rg*.097+rows.rg*.055)+mat2(.96,.28,-.28,.96)*fine.rg*.054);
         vec3 waterN=mat3(viewMatrix)*normalize(vec3(-slope.x,1.,-slope.y));
-        float fresnel=pow(1.-clamp(dot(waterN,eye),0.,1.),3.4);
+        float cosine=clamp(dot(waterN,eye),0.,1.);
+        float fresnel=.022+.978*pow(1.-cosine,4.92);
+        float sunlit=getShadowMask();
         // Project the perturbed ray into the existing reflection, rotating the
         // ripples with the FPV camera when the quad banks.
         vec3 reflected=reflect(-eye,waterN);
         vec3 flatRay=reflect(-eye,viewMatrix[1].xyz);
         vec2 coord=vec2(.5)+.5*Pwater.xy/max(.01,Pwater.w);
         float nearView=1.-smoothstep(84.,770.,rangeM);
-        vec2 distortion=(reflected.xy-flatRay.xy)*(.032+.057*nearView);
-        vec3 lakeView=texture2D(valleyImage,clamp(coord+distortion,.004,.996)).rgb;
+        vec2 distortion=(reflected.xy-flatRay.xy)*(.094+.076*nearView);
+        vec2 uv=clamp(coord+distortion,.002,.998);
+        vec2 smear=normalize(viewMatrix[1].xy+vec2(.0001))*mix(.0045,.0014,nearView);
+        vec3 lakeView=texture2D(valleyImage,uv).rgb*.52+.24*(texture2D(valleyImage,uv+smear).rgb+texture2D(valleyImage,uv-smear).rgb);
         vec3 sky=mix(vec3(.115,.287,.371),lakeView,activeLake);
         float h=max(0.,depthM+.092*chop.b+.047*fine.b);
-        vec3 bottomTint=mix(vec3(.134,.116,.065),vec3(.033,.167,.132),smoothstep(0.,1.73,h));
-        vec3 depthTint=mix(bottomTint,vec3(.013,.065,.079),smoothstep(.8,8.,h));
-        outgoingLight=mix(depthTint*(.85+.16*gust.b+.08*chop.b),sky*vec3(.84,.97,.99),.137+.71*fresnel);
+        vec3 bottomTint=mix(vec3(.113,.102,.063),vec3(.029,.121,.105),smoothstep(0.,1.8,h));
+        vec3 depthTint=mix(bottomTint,vec3(.008,.053,.065),smoothstep(.8,8.,h));
+        vec3 through=depthTint*(.38+.62*sunlit)*(.81+.26*gust.b+.11*chop.b+.1*rows.b);
+        float rough=.11+.15*gust.b;
+        outgoingLight=mix(through,sky*vec3(.75,.87,.898),.043+(1.-rough)*fresnel);
         // Isolated, moving crests in the shoals. Avoid a solid shoreline band.
         float strand=1.-smoothstep(.018,.17,abs(h-.23-.095*chop.b));
         float foam=strand*smoothstep(.1,.62,fine.b+.49*chop.b+.45*gust.r);
@@ -493,10 +528,10 @@ export function reflectLake(renderer, scene, camera, elevation) {
         #if NUM_DIR_LIGHTS > 0
           vec3 halfSun=normalize(eye+directionalLights[0].direction);
           float glint=clamp(dot(waterN,halfSun),.0,1.);
-          outgoingLight+=vec3(1.,.89,.72)*(.056*pow(glint,85.)+.96*pow(glint,1400.))*nearView;
+          outgoingLight+=vec3(1.,.89,.72)*(.056*pow(glint,85.)+.96*pow(glint,1400.))*nearView*sunlit;
         #endif
         #include <opaque_fragment>`
-      );
+        );
   };
   return () => {
     seconds.value = performance.now() * 0.001;

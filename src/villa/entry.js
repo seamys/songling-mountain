@@ -20,7 +20,8 @@ export function entry(c) {
     putty,
     larch,
     drum,
-    leaf
+    blade,
+    green
   } = c;
   const flat = c.make({ roughness: 0.93 }),
     globe = new T.SphereGeometry(1, 14, 9);
@@ -40,7 +41,7 @@ export function entry(c) {
           0.028,
           end - a - 0.004,
           0x875e3e,
-          wood,
+          c.floor,
           null,
           0.86 + 0.18 * Math.sin(53.9 * i + 43 * j)
         );
@@ -195,16 +196,16 @@ export function entry(c) {
   add(drum, -6.783, 0.938, 9.234, 0.142, 0.092, 0.142, 0x495341);
   for (let j = 0; j < 9; j++)
     add(
-      leaf,
-      -6.786 + 0.123 * Math.cos(j * 2.401),
-      1.201 + 0.034 * Math.sin(j),
-      9.229 + 0.114 * Math.sin(j * 2.4),
-      0.108,
-      0.329,
-      0.061,
-      0x556038,
-      flat,
-      [0.376 * Math.sin(j), j, 0.607 * Math.cos(j)]
+      blade,
+      -6.783,
+      0.988,
+      9.234,
+      0.055,
+      0.517 + 0.146 * Math.sin(j * 5),
+      0.193 + 0.101 * Math.sin(j),
+      0x586a3b,
+      green,
+      [0, j * 2.401, 0]
     );
   for (const z of [6.964, 9.217]) pendant(-4.962, 2.41, z, 3.258);
   // Entry-side glazed lights, room threshold and archive cabinet.

@@ -1,4 +1,4 @@
-import { PlaneGeometry, Shape, ShapeGeometry, Vector2 } from 'three';
+import { CylinderGeometry, PlaneGeometry, Shape, ShapeGeometry, Vector2 } from 'three';
 import { stream } from '../core/generation.js';
 
 // Library desktop, measured from the same datum as the raised floor in villa.js.
@@ -52,6 +52,7 @@ export function addDetails(ctx) {
   const { B, add, rod, drum, zinc, wood } = ctx;
   const { notebook, camera, pen, lines, prints } = detailLayout();
   const plane = new PlaneGeometry(1, 1).rotateX(-PI / 2);
+  const barrel = new CylinderGeometry(1, 1, 1, 22);
   // All pieces go through the existing vertex-colour batches. In particular
   // the photographs do not need external image files or individual materials.
   function at(item) {
@@ -65,7 +66,12 @@ export function addDetails(ctx) {
     const mark = (u, y, v, w, d, color) =>
       add(plane, ...point(u, y, v), w, 1, d, color, zinc, [0, yaw, 0]);
     const disc = (u, y, v, r, h, color, axis = 0) =>
-      add(drum, ...point(u, y, v), r, h, r, color, zinc, [axis, yaw, 0, 'YXZ']);
+      add(axis && r >= 0.02 ? barrel : drum, ...point(u, y, v), r, h, r, color, zinc, [
+        axis,
+        yaw,
+        0,
+        'YXZ'
+      ]);
     return { point, box, mark, disc };
   }
 
@@ -128,6 +134,10 @@ export function addDetails(ctx) {
   body.box(0, 0.041, 0, 0.143, 0.07, 0.056, black, wood);
   body.box(0, 0.003, 0, 0.141, 0.006, 0.055, silver);
   body.box(0, 0.08, 0, 0.143, 0.012, 0.056, silver);
+  body.box(0.057, 0.032, 0.029, 0.017, 0.047, 0.006, 0x453329);
+  body.box(0.05, 0.032, 0.033, 0.0016, 0.046, 0.001, 0x8b7257);
+  body.box(-0.049, 0.065, 0.029, 0.026, 0.012, 0.003, silver);
+  body.box(-0.049, 0.065, 0.031, 0.021, 0.008, 0.002, 0x293338);
   body.box(0.044, 0.067, 0.029, 0.032, 0.017, 0.003, silver);
   body.box(0.044, 0.067, 0.031, 0.025, 0.011, 0.003, 0x203232);
   body.disc(-0.047, 0.09, 0, 0.017, 0.008, black);
@@ -142,7 +152,9 @@ export function addDetails(ctx) {
   ]) {
     body.disc(-0.009, 0.041, v, r, d, color, PI / 2);
   }
-  body.disc(-0.015, 0.048, 0.0655, 0.005, 0.001, 0x799189, PI / 2);
+  body.disc(-0.009, 0.041, 0.0656, 0.014, 0.001, 0x091519, PI / 2);
+  body.disc(-0.015, 0.048, 0.0663, 0.005, 0.001, 0x799189, PI / 2);
+  body.disc(-0.003, 0.038, 0.0664, 0.002, 0.001, 0xc0cdc0, PI / 2);
   const loop = [
     [0.07, 0.06, 0],
     [0.106, 0.009, -0.012],

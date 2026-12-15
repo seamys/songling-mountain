@@ -9,7 +9,7 @@ export function kitchen(ctx) {
   const { sin, cos, PI } = Math;
   const R = stream('kitchen');
   const ceramic = make({ roughness: 0.33 }),
-    linen = make({ roughness: 0.95, side: T.DoubleSide }),
+    linen = ctx.weave(make({ roughness: 0.95, side: T.DoubleSide })),
     metal = make({ roughness: 0.24, metalness: 0.64 }),
     matte = make({ roughness: 0.85 });
   const olive = 0x586048,
@@ -170,18 +170,20 @@ export function kitchen(ctx) {
         q = z + sin(a) * r,
         t = y + (0.26 + R() * 0.19) * s;
       rod([x, y + 0.168 * s, z], [p, t, q], 0.003, 0x515735, matte);
-      for (let k = 0; k < 3; k++)
-        ball(
-          p + 0.021 * k * cos(a),
-          t + 0.017 * k,
-          q + 0.022 * k * sin(a),
-          0.018 * s,
-          0.063 * s,
-          0.009 * s,
+      for (let k = 0; k < 3; k++) {
+        add(
+          ctx.blade,
+          p,
+          t,
+          q,
+          0.024 * s,
+          (0.067 + R() * 0.056) * s,
+          0.103 * s,
           [0x47582b, 0x77803d, 0x848750][k],
-          matte,
-          [R() * 2, a, k * 0.521 - 0.8]
+          ctx.green,
+          [0, a + k * 2.09, 0]
         );
+      }
     }
   }
   function lamp(x, z, h, top, r, c) {
@@ -511,6 +513,7 @@ export function kitchen(ctx) {
   for (let f of [-1, 1]) {
     const x = X + f * 0.67;
     B(x, 0.056, Z, 0.172, 0.094, 0.845, cedar);
+    ctx.shade.foot(x, Z, 0.172, 0.845);
     B(x, 0.389, Z, 0.131, 0.674, 0.255, oak);
     for (let i of [-1, 1]) rod([x, 0.313, Z], [x, 0.677, Z + 0.287 * i], 0.071, oak);
   }
@@ -521,8 +524,11 @@ export function kitchen(ctx) {
     round(x, 0.442, z, 0.474, 0.056, 0.458, 0.018, cedar, wood, t);
     round(x, 0.484, z - 0.017, 0.448, 0.064, 0.416, 0.024, col, linen, t);
     for (let u of [-1, 1]) {
-      for (let v of [-1, 1])
-        rod(p(0.22 * u, 0.004, 0.216 * v), p(0.156 * u, 0.427, 0.153 * v), 0.038, oak);
+      for (let v of [-1, 1]) {
+        const base = p(0.22 * u, 0.004, 0.216 * v);
+        rod(base, p(0.156 * u, 0.427, 0.153 * v), 0.038, oak);
+        ctx.shade.foot(base[0], base[2], 0.038, 0.038);
+      }
       rod(p(0.188 * u, 0.203, 0.177), p(0.188 * u, 0.203, -0.177), 0.024, oak);
       rod(p(0.191 * u, 0.434, 0.18), p(0.206 * u, 0.933, 0.249), 0.036, oak);
     }

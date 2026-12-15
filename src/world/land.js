@@ -1,23 +1,42 @@
+import { skyDome, weatherMap } from '../render/atmosphere.js';
 import { surfaceSampler } from './surface.js';
 import { stream } from '../core/generation.js';
 import * as T from 'three';
-import { stratum } from './rock.js';
+import { stratum, surfaceRelief } from './rock.js';
 import { road, clamp, smooth, noise, waterY } from './height.js';
 import { terrainTiles } from './tiles.js';
 export * from './height.js';
-const { cos, sin, max, min, abs, exp, floor } = Math;
-const bell = (x) => exp(-x * x);
+const { cos, sin, max, min, abs, floor } = Math;
+// Blend only the last lattice cell back to the start. Sampling the same
+// lattice on both sides keeps the texture periodic, including in its mipmaps.
+export function tileNoise(x, z, period) {
+  x -= floor(x / period) * period;
+  z -= floor(z / period) * period;
+  if (x < period - 1 && z < period - 1) return noise(x, z);
+  const i = floor(x),
+    j = floor(z),
+    a = (i + 1) % period,
+    b = (j + 1) % period,
+    u = smooth(0, 1, x - i),
+    v = smooth(0, 1, z - j);
+  return (
+    (1 - v) * ((1 - u) * noise(i, j) + u * noise(a, j)) + v * ((1 - u) * noise(i, b) + u * noise(a, b))
+  );
+}
 function surfaceNoise() {
   const n = 256,
     a = new Uint8Array(n * n * 4),
-    rand = stream('rock');
+    rand = stream('rock'),
+    fleck = stream('rock', 23);
   for (let i = 0; i < n * n; i++) {
     const u = i % 256,
       v = floor(i / 256);
-    a[4 * i] = 128 + noise(u / 8, v / 8) * 59 + noise(v / 3, u / 3) * 33 + (rand() - 0.5) * 72;
-    a[4 * i + 1] = 128 + noise(u / 32, v / 32) * 72 + noise(v / 6, u / 6) * 45;
-    a[4 * i + 2] = 128 + 103 * noise(u / 16, v / 16);
-    a[4 * i + 3] = 255;
+    a[4 * i] =
+      128 + tileNoise(u / 8, v / 8, 32) * 59 + tileNoise(v / 4, u / 4, 64) * 33 + (rand() - 0.5) * 72;
+    a[4 * i + 1] = 128 + tileNoise(u / 32, v / 32, 8) * 72 + tileNoise(v / 8, u / 8, 32) * 45;
+    a[4 * i + 2] = 128 + 103 * tileNoise(u / 16, v / 16, 16);
+    // A finer, independent clump pattern in the otherwise unused alpha channel.
+    a[4 * i + 3] = 128 + 82 * tileNoise(u / 2, v / 2, 128) + 87 * (fleck() - 0.5);
   }
   const tex = new T.DataTexture(a, n, n);
   tex.magFilter = T.LinearFilter;
@@ -30,16 +49,74 @@ function surfaceNoise() {
 export function terrain(scene, assets, geo) {
   const detail = surfaceNoise(),
     mat = new T.MeshLambertMaterial({ vertexColors: true });
-  stratum(mat, detail, assets);
+  stratum(mat, detail, assets, geo.attributes.position, sunlight);
   const ground = terrainTiles(geo, mat);
   ground.name = '高山峡谷';
   scene.add(ground);
   return ground;
 }
 
+function gravelRoad() {
+  const random = stream('gravel'),
+    pixels = new Uint8Array(512 * 512 * 4);
+  for (let j = 0; j < 512; j++)
+    for (let i = 0; i < 512; i++) {
+      const k = 4 * (j * 512 + i);
+      pixels[k] = 128 + (random() - 0.5) * 153 + (random() - 0.5) * 56;
+      pixels[k + 1] = 128 + tileNoise(i / 64, j / 64, 8) * 74 + tileNoise(j / 16, i / 16, 32) * 49;
+      pixels[k + 2] = 128 + tileNoise(i / 2, j / 2, 256) * 124;
+      pixels[k + 3] = 255;
+    }
+  const gravel = new T.DataTexture(pixels, 512, 512);
+  gravel.wrapS = gravel.wrapT = T.RepeatWrapping;
+  gravel.generateMipmaps = true;
+  gravel.minFilter = T.LinearMipmapLinearFilter;
+  gravel.magFilter = T.LinearFilter;
+  gravel.anisotropy = 4;
+  gravel.needsUpdate = true;
+  const material = new T.MeshLambertMaterial({
+    color: 0x756e62,
+    map: gravel,
+    side: T.DoubleSide,
+    vertexColors: true
+  });
+  material.onBeforeCompile = (s) => {
+    s.fragmentShader =
+      surfaceRelief +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      // Road UVs are shared by the cambered centre and the sloped shoulder.
+      // Form two compacted wheel tracks and break up the dusty verge in metres.
+      vec3 aggregate=texture2D(map,vMapUv).rgb;
+      vec3 rut=texture2D(map,vMapUv*vec2(1.73,.23)).rgb;
+      vec3 grit=texture2D(map,mat2(1.46,-.61,.61,1.46)*vMapUv).rgb;
+      float track=abs(vMapUv.x*4.82+.21*(rut.g-.5)+.036*(grit.g-.5));
+      float side=track+.72*(aggregate.g-.5)+.43*(grit.g-.5)+.13*(aggregate.b-.5);
+      float shoulder=smoothstep(1.78,2.55,side);
+      float wheel=(1.-smoothstep(.08,.42,abs(track-.81)))*smoothstep(.19,.66,rut.g);
+      float chips=smoothstep(.65,.83,aggregate.b+.14*(grit.r-.5)+.25*(rut.g-.5));
+      float variation=.47+.28*aggregate.r+.28*grit.r+.31*aggregate.b+.21*aggregate.g;
+      float scatter=chips*(.086+.59*shoulder);
+      vec3 dust=mix(vec3(.88,.96,1.03),vec3(1.44,1.24,.91),shoulder);
+      dust=mix(dust,vec3(.78,.93,.46),smoothstep(2.48,3.14,side+.56*(rut.g-.5)));
+      diffuseColor.rgb*=dust*(variation+scatter-.18*wheel+.24*(rut.g-.5));
+      float tooth=.0015*grit.r+.0028*aggregate.b+.0008*aggregate.r+.006*scatter;
+    `
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        #include <normal_fragment_maps>
+        normal=reliefNormal(normal,-vViewPosition,tooth);
+    `
+        );
+  };
+  return material;
+}
 export function routes(scene, geo) {
-  const mat = new T.MeshLambertMaterial({ color: 0x92806a, side: T.DoubleSide }),
-    mac = new T.MeshLambertMaterial({ color: 0x655d50, side: T.DoubleSide });
+  const mat = gravelRoad();
   const sample = surfaceSampler(geo.attributes.position);
   const pts = road.getSpacedPoints(3700);
   // Reuse the tessellated road surface for wheel and foot contact, including banking.
@@ -76,40 +153,12 @@ export function routes(scene, geo) {
       }
     return h;
   }
-  const random = stream('gravel'),
-    pixels = new Uint8Array(512 * 512 * 4);
-  for (let j = 0; j < 512; j++)
-    for (let i = 0; i < 512; i++) {
-      const k = 4 * (j * 512 + i),
-        g = random(),
-        f = clamp(
-          134 +
-            (g - 0.5) * 97 +
-            (random() - 0.5) * 42 +
-            noise(i / 31, j / 31) * 24 +
-            noise(i / 3, j / 3) * 27 +
-            (g > 0.96 ? 22 : 0),
-          42,
-          247
-        );
-      pixels.set([f + 5, f, f - 4, 255], k);
-    }
-  const gravel = new T.DataTexture(pixels, 512, 512);
-  gravel.wrapS = gravel.wrapT = T.RepeatWrapping;
-  gravel.generateMipmaps = true;
-  gravel.minFilter = T.LinearMipmapLinearFilter;
-  gravel.magFilter = T.LinearFilter;
-  gravel.anisotropy = 4;
-  gravel.needsUpdate = true;
   const strip = (size, dy, m, outer) => {
     let v = [],
       uv = [],
       col = [],
       indices = [],
       s = 0;
-    m.vertexColors = true;
-    m.map = gravel;
-    m.color.setHex(outer ? 0xaa9677 : 0x776c5e);
     pts.forEach((p, i) => {
       const previous = pts[max(0, i - 1)],
         dir = pts[min(pts.length - 1, i + 1)].clone().sub(previous).normalize();
@@ -129,12 +178,11 @@ export function routes(scene, geo) {
         const y = sample(x, z) + lift - (taper ? lift + 0.08 : 0);
         v.push(x, y, z);
         uv.push((w + 0.048 * noise(s * 0.78, j / 9)) / 4.82, s / 4.82);
-        let tint =
-          1.04 +
-          0.117 * noise(x * 0.85, z * 0.81) +
-          0.138 * noise(s * 0.097, j * 0.63) +
-          0.064 * noise(x * 4.79, z * 4.38);
-        if (!outer) tint *= 1 - 0.16 * bell((abs(j) - 1.16) / 0.788) + 0.34 * smooth(2.86, 4.16, abs(j));
+        const tint =
+          0.52 +
+          0.059 * noise(x * 0.85, z * 0.81) +
+          0.072 * noise(s * 0.097, w * 0.97) +
+          0.032 * noise(x * 4.79, z * 4.38);
         col.push(tint, tint, tint);
         const k = v.length / 3 - 1;
         if (i && j > -4) {
@@ -156,7 +204,7 @@ export function routes(scene, geo) {
     scene.add(o);
   };
   strip(3.46, 0.034, mat, true);
-  strip(2.44, 0.066, mac, false);
+  strip(2.44, 0.066, mat, false);
   const lakeGeo = new T.PlaneGeometry(1282, 864, 296, 196);
   lakeGeo.rotateX(-Math.PI / 2);
   const a = lakeGeo.attributes.position;
@@ -219,37 +267,7 @@ export function sky(scene) {
   env.needsUpdate = true;
   scene.environment = env;
   scene.environmentIntensity = 0.44;
-  const dome = new T.Mesh(
-    new T.SphereGeometry(35100, 48, 23),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      uniforms: { toward: { value: sunlight } },
-      vertexShader: `varying vec3 dir;
- void main(){ dir=position;
- gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
- gl_Position.z=gl_Position.w;}`,
-      fragmentShader: `varying vec3 dir;uniform vec3 toward;
- float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
- float n(vec2 x){vec2 p=floor(x);vec2 f=fract(x);f=f*f*(3.-2.*f);return mix(mix(hash(p),hash(p+vec2(1,0)),f.x),mix(hash(p+vec2(0,1)),hash(p+1.),f.x),f.y);}
- void main(){
- vec3 d=normalize(dir);
- float y=max(.0,d.y);
- float ds=max(0.,dot(d,toward));
- vec3 c=mix(vec3(.183,.599,1.65),vec3(.002,.118,.67),smoothstep(0.,1.,pow(y,.379)));
- vec2 st=d.xz/max(y,.014)*vec2(.96,2.16)+vec2(17.923,22.366);
- float f=0.;float k=.49;
- for(int j=0;j<6;j++){f+=k*n(st);k*=.509;st=st*2.19+vec2(3.5,9.1);}
- float clouds=smoothstep(.653,.795,f)*smoothstep(.03,.153,y);
- c=mix(c,vec3(.93,.95,1.05),clouds*.43);
- c+=vec3(1.,.908,.71)*(.038*pow(ds,9.)+.39*pow(ds,116.)+3.3*pow(ds,2900.));
- gl_FragColor=vec4(c,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`
-    })
-  );
-  dome.frustumCulled = false;
-  dome.renderOrder = -10;
-  scene.add(dome);
+  const weather = weatherMap();
+  scene.add(skyDome(sunlight, weather));
+  return weather;
 }

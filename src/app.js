@@ -1,4 +1,5 @@
 import { createPhotoUI } from './ui/photo.js';
+import { pixelRatio } from './render/quality.js';
 import { resolution } from './player/preferences.js';
 import { regatta } from './world/regatta.js';
 import { courses } from './flight/gates.js';
@@ -36,9 +37,8 @@ export async function start(stage) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  const expose = makeLens(renderer, scene, camera);
   let reflected = false;
-  scene.fog = new T.FogExp2(0x7aabe4, 0.000203);
+  scene.fog = new T.FogExp2(0xabc6d3, 0.000147);
   let canopyReady = false;
   const assets = loadAssets(() => {
     canopyReady = true;
@@ -46,7 +46,8 @@ export async function start(stage) {
   });
   await stage('正在生成山谷地形');
   const geometryReady = prepareTerrain();
-  sky(scene);
+  const clouds = sky(scene);
+  const expose = makeLens(renderer, scene, camera, clouds);
 
   await stage('正在布置别墅与天文台');
   const house = villa(scene),
@@ -173,10 +174,10 @@ export async function start(stage) {
     camera.updateMatrixWorld();
     const far = ellipse.visible;
     scene.fog.density = game?.active
-      ? 0.000188
+      ? 0.000132
       : far
         ? 0.0000079
-        : Math.min(0.000188, 0.72 / Math.max(1, dist));
+        : Math.min(0.000132, 0.72 / Math.max(1, dist));
     const inside = p.x > -2.36 && p.x < 2.3 && p.z > -1.05 && p.z < 5.8 && p.y < 3.4;
     updateRoad(p);
     updateFern(p);
@@ -227,7 +228,7 @@ export async function start(stage) {
     const w = Math.max(1, canvas.clientWidth),
       h = Math.max(1, canvas.clientHeight);
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.6, Math.sqrt((game?.active ? renderBudget : 2550000) / w / h))
+      pixelRatio(w, h, devicePixelRatio, game?.active ? renderBudget : Math.max(renderBudget, 2550000))
     );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
