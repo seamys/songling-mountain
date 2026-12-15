@@ -1,0 +1,186 @@
+import { launch, collectErrors } from './browser.mjs';
+import { preview } from './preview.mjs';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const out = 'artifacts';
+await mkdir(out, { recursive: true });
+const browser = await launch();
+const server = await preview();
+async function exercise(offline) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const name = offline ? 'offline' : 'pages';
+  page.setDefaultTimeout(90000);
+  const errors = collectErrors(page);
+  const assets = [];
+  const external = [];
+  page.on('request', (req) => {
+    const url = req.url();
+    if (/^https?:/.test(url) && !url.startsWith(server.url)) external.push(url.slice(0, 120));
+    if (url.includes('/study/room-')) assets.push(url);
+  });
+  page.on('console', (m) => {
+    if (m.text().includes('地形线程不可用')) errors.push(m.text());
+  });
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'getGamepads', { value: () => window.testPads || [] })
+  );
+  const press = (k) => page.keyboard.press(k);
+  const wait = (selector, value) =>
+    page.waitForFunction(
+      ([s, v]) => document.querySelector(s)?.textContent.includes(v),
+      [selector, value]
+    );
+  async function snap(tag) {
+    await page.screenshot({ path: out + '/' + tag + '.jpg', quality: 94 });
+    assert.deepEqual(errors, []);
+  }
+  try {
+    await page.goto(offline ? pathToFileURL('offline/index.html').href : server.url);
+    await page.waitForFunction(
+      () =>
+        performance.getEntriesByName('game-ready').length > 0 ||
+        document.getElementById('state')?.innerText.includes('失败')
+    );
+    assert.deepEqual(errors, []);
+    await wait('#verb', '坐下');
+    assert.equal(assets.length, 0);
+    console.log(name, 'ready. No studio requests at spawn.');
+    if (!offline) {
+      await snap('home');
+      await press('v');
+      await wait('#pov', '第三人称');
+      await press('v');
+      await wait('#pov', '第一人称');
+      await press('e');
+      await wait('#verb', '起身');
+      await press('e');
+      await wait('#verb', '坐下');
+      await page.click('[data-go="bed"]');
+      await wait('#verb', '躺下休息');
+      await press('e');
+      await wait('#verb', '起身');
+      await press('e');
+      await wait('#verb', '躺下休息');
+      console.log(name, 'camera, chair and bed OK');
+    }
+    await page.click('[data-go="office"]');
+    await page.waitForFunction(() => performance.getEntriesByName('studio-ready').length > 0);
+    await page.waitForTimeout(450);
+    assert.equal(assets.length, offline ? 0 : 4);
+    console.log(name, 'studio ready');
+    if (offline) {
+      await press('g');
+      await wait('#lap', '0/10');
+      await press('Escape');
+    } else {
+      await snap('office');
+      await page.click('[data-go="car"]');
+      await wait('#verb', '上车驾驶');
+      await press('e');
+      await wait('#place', '山路驾驶');
+      await press('e');
+      await wait('#verb', '上车驾驶');
+      console.log(name, 'car OK');
+      await press('g');
+      await page.waitForSelector('#flight:visible');
+      await press('1');
+      await wait('#lap', '0/10');
+      await snap('race');
+      await press('f');
+      await page.waitForFunction(() => document.getElementById('view').clientWidth === 960);
+      await press('f');
+      await page.waitForFunction(() => document.getElementById('view').clientWidth === 1280);
+      const pictures = new Set();
+      for (let i = 0; i < 3; i++) {
+        const label = await page.textContent('#picture');
+        pictures.add(label);
+        await press('b');
+        await page.waitForFunction((v) => document.querySelector('#picture').textContent !== v, label);
+      }
+      assert.equal(pictures.size, 3);
+      await press('Space');
+      await wait('#flight-time', '00:01');
+      await snap('lake');
+      await page.keyboard.down('w');
+      await wait('#lap', '1/10');
+      await page.keyboard.up('w');
+      await snap('pass');
+      await press('Space');
+      console.log(name, 'video link and checkpoint OK');
+      for (const [level, count] of [
+        [2, 12],
+        [3, 15]
+      ]) {
+        await press(String(level));
+        await wait('#lap', '0/' + count);
+        await press('Space');
+        await wait('#flight-time', '00:01');
+        await snap(level === 2 ? 'treetops' : 'dome');
+        await press('Space');
+      }
+      await press('0');
+      await page.waitForSelector('.pad-row:visible');
+      await page.evaluate(
+        () =>
+          (window.testPads = [
+            {
+              id: 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)',
+              connected: true,
+              index: 0,
+              mapping: '',
+              axes: [0.00537, 0.00049, -1, 0.00147, 0, 0, 0, 0],
+              buttons: []
+            }
+          ])
+      );
+      await wait('#source', 'Pocket');
+      await press('Space');
+      await page.waitForSelector('#flight.running');
+      await page.evaluate(() => (window.testPads = []));
+      await page.waitForSelector('#flight:not(.running)');
+      await wait('#source', '键盘');
+      await press('j');
+      await page.waitForSelector('#rx-title:visible');
+      await press('Escape');
+      await page.waitForSelector('#rx-title:visible', { state: 'hidden' });
+      await press('Escape');
+      await page.waitForSelector('body.play:not(.airborne) #lens:visible');
+      await page.click('#lens');
+      await page.locator('#nav button').nth(3).click();
+      await page.waitForTimeout(600);
+      await snap('study');
+      await page.click('#resume');
+      assert.equal(assets.length, 4);
+    }
+    assert.deepEqual(external, []);
+    assert.deepEqual(errors, []);
+    console.log(name, 'PASS');
+  } catch (err) {
+    console.error(name, errors.slice(0, 3));
+    console.error(
+      await page
+        .evaluate(() =>
+          Object.fromEntries(
+            ['state', 'place', 'verb', 'lap', 'flight-time', 'source'].map((id) => [
+              id,
+              document.getElementById(id)?.textContent
+            ])
+          )
+        )
+        .catch(() => null)
+    );
+    await page.screenshot({ path: out + '/failed-' + name + '.jpg' }).catch(() => {});
+    throw err;
+  } finally {
+    await page.close();
+  }
+}
+try {
+  await exercise(false);
+  await exercise(true);
+} finally {
+  server.close();
+  await browser.close();
+}

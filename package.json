@@ -1,0 +1,32 @@
+{
+  "name": "songling-mountain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.1",
+    "eslint": "10.17.0",
+    "globals": "16.5.0",
+    "playwright": "1.58.2",
+    "prettier": "3.6.2"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "preview": "node tools/preview.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node tools/smoke.mjs",
+    "bench": "node tools/measure.mjs",
+    "format": "prettier \"src/**/*.js\" \"src/**/*.css\" \"tools/*.mjs\" \"tests/*.js\" \"package.json\" \"eslint.config.js\" --write",
+    "format:check": "prettier \"src/**/*.js\" \"src/**/*.css\" \"tools/*.mjs\" \"tests/*.js\" \"package.json\" \"eslint.config.js\" --check",
+    "check": "npm run lint && npm run format:check && npm test && npm run build",
+    "lint": "eslint src tools tests eslint.config.js",
+    "bake": "node tools/build.mjs --bake && node tools/bake.mjs"
+  }
+}

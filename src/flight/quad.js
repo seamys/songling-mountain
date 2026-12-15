@@ -1,0 +1,200 @@
+// Quaternion rate mode and a self-levelling alternative, in metres and seconds.
+// Local forward is -Z. Simulation substeps keep rate control stable at low fps.
+import * as T from 'three';
+import { clamp, basin, waterY } from '../world/land.js';
+const { PI, abs, atan2, max, hypot, exp } = Math;
+const rad = PI / 180,
+  V = () => new T.Vector3(),
+  up = new T.Vector3(0, 1, 0);
+export const pads = [
+  ['山居', -6.2, 20.8, 0.269, 1.74],
+  ['镜湖', -762, -495, -0.221, 5.2],
+  ['山巅', 88, -2082, -0.33, 22]
+];
+export function quad(sample, nearTrees, car) {
+  const p = V(),
+    v = V(),
+    q = new T.Quaternion(),
+    dq = q.clone(),
+    dir = V(),
+    axis = V(),
+    rate = V(),
+    lift = V(),
+    next = V(),
+    euler = new T.Euler(0, 0, 0, 'YXZ');
+  const home = V(),
+    carLocal = V(),
+    back = q.clone();
+  let angle = true,
+    yaw = 0,
+    roll = 0,
+    pitch = 0,
+    pad = 0,
+    elapsed = 0,
+    thrust = 0,
+    reason = '',
+    tilt = 6;
+  // Coarse exterior volumes include roof slopes. Use the same trunk grid as the pedestrian.
+  function solid(x, y, z) {
+    if (abs(x - 132) < 26 && abs(z + 2150) < 26 && hypot(x - 132, z + 2150, max(0, y - 434.2)) < 25.35)
+      return true;
+    if (x > -26.95 && x < 2.86 && z > -3.61 && z < 12.61 && y < 7.4) {
+      if (x < -17.96 && y < 5.86) return true;
+      if (x < -14.48 && z < 5.5 && y < 4.25) return true;
+      if (x >= -14.98 && x < -3.88 && z < 6.76 && y < 6.91 - 0.42 * abs(x + 9.43)) return true;
+      if (x >= -3.88 && z < 6.45 && z > -1.6 && y < 4.27) return true;
+      if (z > 5.75 && x > -16.53 && x < -6.8 && y < 4.66) return true;
+      if (z > 5.75 && z < 11.63 && x >= -6.8 && y < 4.12) return true;
+    }
+    if (x > -26.6 && x < 3.78 && z > -6 && z < 5.95 && y < 1.37) return true;
+    if (abs(x - car.position.x) < 3 && abs(z - car.position.z) < 3) {
+      carLocal.set(x, y, z).sub(car.position).applyQuaternion(back);
+      if (abs(carLocal.x) < 1.087 && abs(carLocal.z) < 2.38 && carLocal.y < 2.22) return true;
+    }
+    for (const b of nearTrees(x, z)) {
+      if (y < b[4] && x > b[0] - 0.115 && x < b[1] + 0.115 && z > b[2] - 0.115 && z < b[3] + 0.115)
+        return true;
+    }
+    return false;
+  }
+  const ground = (x, z) => {
+    const h = sample(x, z);
+    return h < waterY && basin(x, z) < 1.07 ? waterY : h;
+  };
+  function reset(index = pad, spawn = null) {
+    pad = index;
+    const [, x, z, a, h] = pads[pad];
+    if (spawn) p.set(spawn[0], spawn[1], spawn[2]);
+    else p.set(x, ground(x, z) + h, z);
+    home.copy(p);
+    v.setScalar(0);
+    rate.setScalar(0);
+    roll = pitch = elapsed = thrust = 0;
+    yaw = spawn ? spawn[3] : a;
+    reason = '';
+    q.setFromAxisAngle(up, yaw);
+    back.copy(car.quaternion).invert();
+  }
+  function level() {
+    angle = !angle;
+    if (angle) {
+      euler.setFromQuaternion(q, 'YXZ');
+      yaw = euler.y;
+      roll = euler.z;
+      pitch = euler.x;
+    }
+    rate.setScalar(0);
+  }
+  const curve = (u) => 0.58 * u + 0.42 * u * u * u;
+  function step(dt, s, rc) {
+    const n = Math.ceil(dt * 160),
+      h = dt / n;
+    reason = '';
+    for (let i = 0; i < n; i++) {
+      elapsed += h;
+      if (angle) {
+        yaw -= curve(s.yaw) * (rc ? 3.44 : 1.64) * h;
+        const k = 1 - exp(-h * 8.9),
+          bank = rc ? 0.859 : 0.641;
+        roll += (-bank * curve(s.roll) - roll) * k;
+        pitch += (-bank * curve(s.pitch) - pitch) * k;
+        q.setFromEuler(euler.set(pitch, yaw, roll, 'YXZ'));
+      } else {
+        axis
+          .set(-curve(s.pitch), -curve(s.yaw) * 0.667, -curve(s.roll))
+          .multiplyScalar((rc ? 534 : 164) * rad);
+        rate.lerp(axis, 1 - exp(-35 * h));
+        const omega = rate.length();
+        if (omega > 1e-5)
+          q.multiply(dq.setFromAxisAngle(axis.copy(rate).normalize(), omega * h)).normalize();
+      }
+      lift.copy(up).applyQuaternion(q);
+      const command = clamp(s.throttle);
+      // Keyboard centre holds altitude in level mode. A transmitter always
+      // has a continuous throttle range, including zero and inverted flight.
+      const accel =
+        angle && !rc
+          ? clamp((9.81 + ((command - 0.5) * 19 - v.y) * 2.48) / max(0.51, lift.y), 0, 36)
+          : angle
+            ? (command * command * 39.24) / max(0.66, lift.y)
+            : command * command * 39.24;
+      thrust = command;
+      v.addScaledVector(lift, accel * h);
+      v.y -= 9.81 * h;
+      const drag = exp(-h * ((angle && !rc ? 0.43 : 0.109) + v.length() * 0.012));
+      v.x *= drag;
+      v.z *= drag;
+      v.y *= exp(-h * (0.077 + abs(v.y) * 0.01));
+      if (angle && !rc && s.pitch === 0 && s.roll === 0) {
+        v.x *= exp(-h * 1.1);
+        v.z *= exp(-h * 1.1);
+      }
+      v.clampLength(0, 49);
+      next.copy(p).addScaledVector(v, h);
+      if (hypot(next.x, next.z) > 9950 || next.y > 3600) {
+        reason = '到达山谷边界';
+        break;
+      }
+      const floor = ground(next.x, next.z) + 0.178;
+      if (next.y < floor) {
+        if (v.y < -5.4 || lift.y < 0.55 || hypot(v.x, v.z) > 7) {
+          reason = '触地';
+          break;
+        }
+        next.y = floor;
+        v.y = max(0, v.y);
+        v.x *= exp(-9 * h);
+        v.z *= exp(-9 * h);
+      }
+      if (solid(next.x, next.y, next.z)) {
+        reason = '碰到障碍物';
+        break;
+      }
+      p.copy(next);
+    }
+    if (reason) v.setScalar(0);
+    return reason;
+  }
+  function render(camera) {
+    camera.position.copy(p);
+    camera.quaternion.copy(q);
+    camera.rotateX(tilt * rad);
+    camera.fov = clamp(83 + max(0, 1.38 - camera.aspect) * 24, 83, 111);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    dir.set(0, 0, -1).applyQuaternion(q);
+    const bearing = atan2(dir.x, -dir.z);
+    euler.setFromQuaternion(q, 'YXZ');
+    return {
+      angle,
+      pad,
+      tilt,
+      elapsed,
+      thrust,
+      roll: euler.z,
+      pitch: euler.x,
+      speed: hypot(v.x, v.z) * 3.6,
+      height: max(0, p.y - ground(p.x, p.z)),
+      dist: p.distanceTo(home),
+      heading: (bearing / rad + 360) % 360,
+      homeDir: atan2(home.x - p.x, p.z - home.z) - bearing
+    };
+  }
+  return {
+    position: p,
+    rotation: q,
+    reset,
+    step,
+    level,
+    render,
+    get angle() {
+      return angle;
+    },
+    get pad() {
+      return pad;
+    },
+    adjust: (n) => {
+      tilt = clamp(tilt + n, -20, 55);
+    }
+  };
+}
