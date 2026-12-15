@@ -108,6 +108,9 @@ export function sampleControls(pad, profile, latched) {
   if (!pad || !profile || !available(pad.axes, profile)) return result;
   const values = read(pad.axes, profile);
   if (!latched && values[3] > lowThrottle) {
+    // The preflight indicator may show the measured throttle while the
+    // flight controls themselves remain neutral until a low sample.
+    result.previewThrottle = values[3];
     result.lowRequired = true;
     return result;
   }

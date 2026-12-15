@@ -24,8 +24,8 @@ export function launchTip({ phase, level }, angle, rc, touch) {
   return '按顺序穿过青色亮门，橙色门是终点。';
 }
 
-export function coaching(race, track, angle, rc, touch, minimal) {
-  if (race.waiting) return '已解锁 · 油门缓推至半杆';
+export function coaching(race, track, angle, rc, touch, minimal, throttle = 0) {
+  if (race.waiting) return '已解锁 · 油门 ' + Math.round(throttle * 100) + '% · 缓推至半杆';
   if (minimal === 2) return '';
   if (race.notice === 'rail') return '擦到门框 · 减速，重新对准第 ' + (track.passed + 1) + ' 门';
   if (race.notice === 'ground')
@@ -98,6 +98,7 @@ export function createBriefing() {
           <div class="track-line" aria-hidden="true"></div>
           <div id="f-desc"></div>
           <div class="pad-row" role="group" aria-label="选择起飞点">${pads.map(([n], i) => '<button data-pad="' + i + '">' + n + '</button>').join('')}</div>
+          <div id="f-radio" hidden></div>
           <div id="f-tip"></div>
           <div class="flight-msg" role="status" hidden></div>
         </div>
@@ -164,7 +165,7 @@ export function createBriefing() {
   }
 
   let lastCount = -1;
-  function preflight(race, track, profile, angle, rc, touch, notice, summary) {
+  function preflight(race, track, profile, angle, rc, touch, notice, summary, armHint, signal) {
     const { level, phase, finish, newBest, elapsed, best } = race;
     const paused = phase === 'paused';
     const status = finish
@@ -193,11 +194,30 @@ export function createBriefing() {
     }
     put(el('best'), best ? '最佳 ' + raceTime(best) : '');
     put(el('flight-time'), finish ? raceTime(elapsed) : two(elapsed / 60) + ':' + two(elapsed % 60));
-    put(el('f-tip'), launchTip(race, angle, rc, touch));
+    const meter = el('f-radio');
+    const throttle = signal.previewThrottle ?? signal.throttle;
+    const lower = rc && (signal.lowRequired || throttle > 0.08);
+    if (meter.hidden !== !rc) meter.hidden = !rc;
+    if (rc) {
+      const percent = (n) => Math.round(n * 100) + '%';
+      const axes = signal.ready
+        ? '　横滚 ' +
+          percent(signal.roll) +
+          '　俯仰 ' +
+          percent(signal.pitch) +
+          '　偏航 ' +
+          percent(signal.yaw)
+        : '';
+      put(meter, '油门 ' + percent(throttle) + axes);
+    }
+    put(
+      el('f-tip'),
+      rc ? (lower ? '请先将油门拉到最低，再解锁。' : armHint) : launchTip(race, angle, rc, touch)
+    );
     if (el('next-race').hidden !== !finish) el('next-race').hidden = !finish;
     put(el('f-next'), level === courses.length - 1 ? '返回首关' : '下一关');
     const action = finish ? '再飞一次' : paused ? '继续飞行' : level < 0 ? '开始飞行' : '开始竞速';
-    put(el('f-start'), action);
+    put(el('f-start'), lower ? '收低油门' : rc && !finish ? (paused ? '解锁续飞' : '解锁起飞') : action);
     const aircraft = findAircraft(profile.aircraft);
     put(
       el('f-rig'),

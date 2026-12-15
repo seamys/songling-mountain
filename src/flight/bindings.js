@@ -185,6 +185,22 @@ export function createBindings({ stored, persist, finish }) {
         return 'SB 选项 · SC 调值 · SE 保存 · 左偏航到底保持半秒取消';
       return '';
     },
+    get armHint() {
+      const binding = map.arm;
+      const input = inputs.find((i) => i.id === binding?.source);
+      if (!input) return '按空格或点击开始解锁';
+      const raw = values[input.id];
+      const name = input.label.split(' · ')[0];
+      const active = binding.reverse ? raw < -0.58 : raw > 0.58;
+      const target = binding.reverse ? '低' : '高';
+      const other = binding.reverse ? '高' : '低';
+      if (input.id[0] === 'b') return (active ? '松开再按' : '按下') + name + '，或按空格解锁';
+      return (
+        name +
+        (active ? ' 已在' + target + '档，先拨' + other + '再拨' + target : ' 拨到' + target + '档') +
+        '，或按空格解锁'
+      );
+    },
     get summary() {
       return ['arm', 'mode', 'settings']
         .map((id) => {

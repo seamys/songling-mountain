@@ -276,6 +276,19 @@ body.airborne.pal #view {
   font-size: 13px;
   color: #d1ded6;
 }
+#flight #f-radio {
+  color: #a9ead4;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px), (max-height: 480px) {
+  #flight #f-radio {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+}
 #flight #f-tip {
   margin-top: 4px;
   font-weight: 500;

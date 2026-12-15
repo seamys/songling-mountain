@@ -95,7 +95,6 @@ export function createFlight({
     rc = false,
     preferKeys = false,
     lastName = '',
-    lastReady = false,
     wasPanel = false;
   let instructions = '',
     config = false,
@@ -163,7 +162,6 @@ export function createFlight({
     document.body.classList.add('airborne');
     frameSize();
     select(race.level);
-    lastReady = false;
     lastName = '';
     preferKeys = false;
     rc = false;
@@ -238,7 +236,16 @@ export function createFlight({
       pause();
       return;
     }
-    const blocked = race.start(rc ? radio.poll() : null);
+    // A first stick movement or the start click can expose a new gamepad
+    // between animation frames. Never start a keyboard run by accident.
+    const previous = rc;
+    const sample = radio.poll();
+    refreshDevice(sample);
+    if (previous && !rc) {
+      instructions = '遥控器连接中断，请确认输入设备再起飞。';
+      return;
+    }
+    const blocked = race.start(rc ? sample : null);
     if (blocked) {
       instructions = blocked === 'throttle' ? '' : '请先连接并校准遥控器';
       return;
@@ -254,27 +261,31 @@ export function createFlight({
     hud.classList.add('running');
   }
   function refreshDevice(s) {
-    if (race.flying && rc && (!s.ready || lastName !== s.name)) pause('遥控器连接中断，飞行已暂停');
-    const { flying } = race;
-    // An invalidated mapping must not strand the player on a disabled source.
-    if (!s.ready) rc = false;
-    if (!flying && s.ready && !preferKeys && (!lastReady || lastName !== s.name || wasPanel)) {
-      rc = true;
+    // A calibrated device belongs to the radio even before the first low
+    // throttle sample. Pause on handover so a held switch cannot launch it.
+    const available = s.ready || !!s.lowRequired;
+    const useRadio = available && !preferKeys;
+    if (race.flying && rc && (!s.ready || lastName !== s.name)) {
+      pause('遥控器连接中断，飞行已暂停');
+    } else if (race.flying && !rc && useRadio) {
+      pause('已切换至遥控器，保留当前进度。');
+    } else if (useRadio && (!rc || lastName !== s.name || wasPanel)) {
       instructions = '';
     }
+    if (rc !== useRadio) bindings.reset();
+    rc = useRadio;
     lastName = s.name;
-    lastReady = s.ready;
-    if (!flying) {
-      if (source.disabled !== !s.ready) source.disabled = !s.ready;
+    if (!race.flying) {
+      if (source.disabled !== !available) source.disabled = !available;
       put(
         source,
         rc
           ? /pocket/i.test(s.name)
             ? 'Pocket 遥控器 ⇄'
             : '遥控器 ⇄'
-          : (touch.enabled ? '触屏' : '键盘') + (s.ready ? ' ⇄' : '')
+          : (touch.enabled ? '触屏' : '键盘') + (available ? ' ⇄' : '')
       );
-      const title = s.ready ? '切换控制方式' : '连接遥控器并保存校准后可切换';
+      const title = available ? '切换控制方式' : '连接遥控器并保存校准后可切换';
       if (source.title !== title) source.title = title;
       put(el('f-device'), rc ? '● 遥控器校准' : '遥控器校准');
       const deviceTitle = s.connected ? s.name + ' · J 校准' : 'USB Joystick · J 校准';
@@ -340,7 +351,7 @@ export function createFlight({
     }
     if (flying) {
       const coach = el('f-coach');
-      const cue = coaching(race, track, angle, rc, touch.enabled, minimal);
+      const cue = coaching(race, track, angle, rc, touch.enabled, minimal, throttle);
       put(coach, cue);
       if (coach.hidden !== !cue) coach.hidden = !cue;
       if (el('f-touch').hidden !== (rc || !touch.enabled)) el('f-touch').hidden = rc || !touch.enabled;
@@ -348,10 +359,22 @@ export function createFlight({
       return;
     }
     let msg = instructions;
-    if (!msg && s.lowRequired) msg = '遥控器已连接，请收低油门以启用。';
-    if (!msg && s.connected && !s.ready) msg = '检测到摇杆，请打开「遥控器校准」或按 J。';
-    if (!msg && rc && s.throttle > 0.08) msg = '请先将油门拉到最低。';
-    preflight(race, track, profile, angle, rc, touch.enabled, msg, rc ? bindings.summary : '');
+    if (!msg && s.connected && !s.ready && !s.lowRequired)
+      msg = '检测到摇杆，请打开「遥控器校准」或按 J。';
+    if (!msg && !rc && preferKeys && (s.ready || s.lowRequired))
+      msg = '已选择' + (touch.enabled ? '触屏' : '键盘') + '，点击输入设备按钮切换至遥控器。';
+    preflight(
+      race,
+      track,
+      profile,
+      angle,
+      rc,
+      touch.enabled,
+      msg,
+      rc ? bindings.summary : '',
+      rc ? bindings.armHint : '',
+      s
+    );
   }
   function adjustTilt(delta) {
     profile = { ...profile, tilt: model.adjust(delta) };
@@ -498,10 +521,11 @@ export function createFlight({
     canvas.focus();
   };
   source.onclick = () => {
-    if (radio.poll().ready) {
-      rc = !rc;
-      preferKeys = !rc;
+    const sample = radio.poll();
+    if (sample.ready || sample.lowRequired) {
+      preferKeys = rc;
       instructions = '';
+      refreshDevice(sample);
       canvas.focus();
     }
   };

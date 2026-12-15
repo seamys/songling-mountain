@@ -108,6 +108,8 @@ Opening setup pauses flight. Press `Esc` to discard edits. Saving a different mo
 3. Set throttle to minimum and center the other three axes. Select **开始识别** (Start detection). Follow the prompts for roll, pitch, yaw and throttle, moving one axis at a time and holding briefly at each end. You can also select AETR or TAER, map individual axes and reverse their direction. Verify the response bars and select **保存并返回** (Save and return). If you entered through `#radio`, **识别并自动保存** (Detect and save) saves automatically after the axes settle with throttle low and the other axes centered.
 4. Check that the input selector shows **遥控器** (Transmitter). Keep throttle low, press `Space`, then slowly raise throttle toward the midpoint to start. Keyboard controls in ANGLE mode help hold altitude when you release the throttle keys. With the transmitter, you control throttle continuously.
 
+Check the live throttle and stick readings before launch. If SA is already high, cycle it low and high, or press `Space` at low throttle and then raise throttle to the midpoint. A newly recognized calibrated radio pauses a keyboard flight in place. Select the input button to keep using the keyboard or touch controls.
+
 For a left-hand throttle setup, use the following mapping as a guide. Confirm the actual channel order against the live preview.
 
 | Stick movement | Flight axis | Keyboard |

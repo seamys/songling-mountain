@@ -24,6 +24,11 @@ export async function checkRadio(page) {
   const dialog = '#quad-config[open]';
   const close = () => page.waitForSelector(dialog, { state: 'hidden' });
   const equals = async (sel, value) => assert.equal(await page.inputValue(sel), value);
+  // Start with the keyboard, then expose the first real gamepad sample
+  // only after takeoff. Preserve the timer and refuse high-throttle starts.
+  await page.click('#start');
+  await running();
+  await page.waitForFunction(() => document.getElementById('flight-time').textContent !== '00:00');
   await page.evaluate(() => {
     window.testPads = [
       {
@@ -31,14 +36,44 @@ export async function checkRadio(page) {
         connected: true,
         index: 0,
         mapping: '',
-        axes: [0.00537, 0.00049, -1, 0.00147, 1, -1, -1, 1],
+        axes: [0.00537, 0.00049, -0.36, 0.00147, 1, -1, -1, 1],
         buttons: Array.from({ length: 24 }, (_, i) => ({ pressed: i === 1, value: i === 1 ? 1 : 0 }))
       }
     ];
   });
   await page.waitForFunction(() => document.getElementById('source').textContent.includes('Pocket'));
   await idle();
+  const pausedAt = await page.textContent('#flight-time');
+  assert.notEqual(pausedAt, '00:00');
+  assert.match(await page.textContent('#f-tip'), /油门/);
+  assert.match(await page.textContent('#f-radio'), /油门 31%/);
+  await page.click('#start');
+  await idle();
+  await axis(2, -1);
+  assert.match(await page.textContent('#f-tip'), /SA 已在高档/);
+  assert.equal(await page.textContent('#flight-time'), pausedAt);
   assert.match(await page.textContent('#style'), /ACRO/);
+  await page.click('#source');
+  await axis(4, -1);
+  await axis(4, 1);
+  assert.match(await page.textContent('#source'), /键盘/);
+  await idle();
+  await page.click('#source');
+  await page.click('#start');
+  await running();
+  await axis(2, -0.08);
+  assert.match(await page.textContent('#f-coach'), /已解锁.*45%/);
+  await axis(2, 0.25);
+  await page.waitForFunction(() => document.getElementById('f-coach').hidden);
+  assert.match(await page.textContent('#power'), /62%/);
+  await axis(4, -1);
+  await idle();
+  await axis(2, -1);
+  await page.keyboard.press('r');
+  await axis(4, 1);
+  await running();
+  await axis(4, -1);
+  await idle();
   await axis(7, -1);
   assert.match(await page.textContent('#style'), /ANGLE/);
   await axis(4, -1);
@@ -107,6 +142,11 @@ export async function checkRadio(page) {
     window.testPads = [];
   });
   await idle();
+  // Start with the keyboard, then expose the first real gamepad sample
+  // only after takeoff. Preserve the timer and refuse high-throttle starts.
+  await page.click('#start');
+  await running();
+  await page.waitForFunction(() => document.getElementById('flight-time').textContent !== '00:00');
   await page.evaluate(() => {
     window.testPads = [window.savedPad];
   });
