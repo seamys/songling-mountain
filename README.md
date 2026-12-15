@@ -80,7 +80,7 @@ npm run preview
 
 浏览器测试和性能测量使用已有构建产物，请先运行 `npm run build`。这两项和反射烘焙都需要可用的 Chromium，可运行 `npx playwright install chromium` 安装，或用 `CHROME_PATH` 指定现有浏览器可执行文件。
 
-使用 `node tools/views.mjs current` 可按固定机位生成回归截图，输出到 `artifacts/current/`。游戏内「取景」还包括藏书室、山路、村口和湖岸，横向滚动可查看全部机位。
+使用 `node tools/views.mjs current` 可按固定机位生成回归截图，输出到 `artifacts/current/`。如已分别生成 `before` 和 `current` 两组机位，运行 `node tools/compare.mjs before current`，在 `artifacts/compare.html` 中拖动分隔线对照。游戏内「取景」还包括藏书室、山路、村口和湖岸，横向滚动可查看全部机位。
 
 ### 目录与生成规则
 
