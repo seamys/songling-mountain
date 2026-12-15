@@ -1,3 +1,4 @@
+import { blendRun, bootHeight, rollDistance } from './run.js';
 // Contact poses in metres. +Z is forward. IK targets are ankles and wrists, left then right.
 
 const { sin, cos, PI, abs, sqrt, max, min } = Math,
@@ -14,25 +15,24 @@ const spin = (x, y, z, a = 0) => [x * cos(a) + z * sin(a), y, z * cos(a) - x * s
 const blink = (t) => max(0, 1 - abs(((t + 0.186 * sin(1.04 * t)) % 3.743) - 2.19) * 11);
 const sides = [1, -1];
 export function cadence(speed) {
-  const r = ss(1.867, 3.677, speed);
-  return mix(0.731 + 0.284 * speed, 1.175 + 0.124 * speed, r);
+  return mix(0.731 + 0.284 * speed, 1.217 + 0.076 * speed, ss(1.675, 3.52, speed));
 }
 export function walk(t, speed = 0, phase = 0, turn = 0, slope = null) {
+  const moving = speed,
+    weight = ss(1.69, 3.52, speed);
+  speed = min(speed, 1.88);
   const u = ss(0.012, 0.8, speed),
-    run = ss(1.867, 3.677, speed),
     idle = 1 - u,
     breath = sin(t * 2.23),
     sway = sin(phase * tau - 0.18);
   const wave = cos((phase - 0.055) * tau),
-    duty = 0.603 - 0.266 * run,
+    duty = 0.603,
     stride = speed / max(0.72, cadence(speed)),
     a = min(0.475, stride * duty * 0.5);
-  const swing = wave * (0.126 + 0.121 * run) * u;
+  const swing = wave * 0.126 * u;
   let lift = 0.96 - 0.018 * u + 0.004 * breath * idle - 0.014 * idle + 0.014 * idle * sin(t * 0.72);
   const x = 0.03 * idle * sin(0.61 * t + 1.5) + sway * 0.032 * u;
-  lift +=
-    u *
-    (-0.025 * cos(tau * (phase * 2 - 0.09)) - 0.064 * run + 0.064 * run * cos(tau * (phase * 2 + 0.18)));
+  lift += u * (-0.025 * cos(tau * (phase * 2 - 0.09)));
   const feet = [],
     hands = [],
     knees = [],
@@ -47,48 +47,42 @@ export function walk(t, speed = 0, phase = 0, turn = 0, slope = null) {
     const pitch =
       (stance
         ? -0.272 * (1 - ss(0, 0.197, k)) + 0.574 * ss(0.73, 1, k)
-        : 0.574 - 0.846 * ss(0.14, 0.92, k) + 0.173 * sin(k * PI * 2)) *
-      (1 + 0.4 * run) *
-      u;
-    const heel = 0.089 + max(0, sin(pitch)) * 0.196 + max(0, -sin(pitch)) * 0.064;
+        : 0.574 - 0.846 * ss(0.14, 0.92, k) + 0.173 * sin(k * PI * 2)) * u;
+    const heel = bootHeight(pitch);
+    const Z = z + rollDistance(pitch);
     const X = s * (0.123 - 0.025 * u + 0.025 * idle);
     const Y =
-      heel +
-      (stance ? 0 : sin(PI * k) * (0.099 + 0.304 * run) * (1.354 - 0.858 * k) * u) +
-      (slope ? slope(X, z) : 0);
-    // Roll about heel and toe pivots instead of spinning the foot in place.
-    const Z = z + 0.076 * (1 - cos(pitch)) * (pitch > 0 ? 1 : -1) + 0.088 * sin(pitch);
+      heel + (stance ? 0 : sin(PI * k) * 0.099 * (1.354 - 0.858 * k) * u) + (slope ? slope(X, Z) : 0);
     feet.push([X, Y, Z, pitch, s * (0.122 - 0.076 * u), 0]);
     knees.push([s * 0.076, 0.09, 1]);
     lift = min(
       lift,
-      Y + sqrt(max(0.1, 0.867 ** 2 - (Z + 0.002) ** 2 - (X - x - s * 0.111) ** 2)) + 0.007
+      Y + sqrt(max(0.1, 0.867 ** 2 - (Z + 0.002) ** 2 - (X - x - s * 0.111) ** 2)) - 0.003
     );
     const cycle = -s * cos((phase - 0.017) * tau) * u;
-    const dz = 0.082 + 0.077 * run + cycle * (0.251 + 0.149 * run);
-    const h =
-      0.018 + (0.028 + cycle * 0.039) * u + 0.159 * run + 0.084 * abs(cycle) ** 2 + 0.148 * cycle * run;
+    const dz = 0.082 + cycle * 0.251;
+    const h = 0.018 + (0.028 + cycle * 0.039) * u + 0.084 * abs(cycle) ** 2;
     hands.push([
-      s * (0.253 + 0.013 * u + 0.028 * run + 0.013 * sin(t * 1.8 + s)) - 0.07 * turn,
+      s * (0.253 + 0.013 * u + 0.013 * sin(t * 1.8 + s)) - 0.07 * turn,
       h,
       dz,
-      0.368 + 0.021 * breath + 0.033 * s + 0.229 * run,
+      0.368 + 0.021 * breath + 0.033 * s,
       -0.001,
       0.08 * s,
       0
     ]);
-    elbows.push([s * (0.33 + 0.253 * run), -0.48, -1]);
+    elbows.push([s * 0.33, -0.48, -1]);
   }
   for (const a of hands) {
     a[0] += x * 0.64;
     a[1] += lift;
     a[2] += 0.031 * idle * breath;
   }
-  return {
+  const pose = {
     hip: [x, lift, 0],
     pelvis: [0.026, -swing * 0.72, 0.037 * sway * u + 0.041 * idle],
     chest: [
-      0.032 + 0.046 * u + 0.209 * run + 0.009 * breath,
+      0.032 + 0.046 * u + 0.009 * breath,
       swing * 0.81 - 0.08 * turn,
       0.028 * sway * u + 0.056 * turn - 0.028 * idle
     ],
@@ -103,6 +97,7 @@ export function walk(t, speed = 0, phase = 0, turn = 0, slope = null) {
     elbows,
     blink: blink(t)
   };
+  return weight ? blendRun(pose, t, moving, phase, turn, slope, weight, cadence(moving)) : pose;
 }
 
 // Cubic interpolation of planted positions. Flat tangents at holds prevent drifting contacts.

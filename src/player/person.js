@@ -354,6 +354,10 @@ export function createPerson() {
         : arm
           ? V(l.side * 0.45, -0.83, -0.99).applyQuaternion(spine)
           : V(0, 0.15, 1).applyQuaternion(pelvis);
+      if (arm && F.run) {
+        const [dx, dy, dz] = F.run.arms[id];
+        target.lerp(V(from.x + dx, from.y + dy, from.z + dz), F.run.blend);
+      }
       solve(l, from, target, pole, f);
     }
     skins.skin.morphTargetInfluences[0] = F.blink || 0;

@@ -1,3 +1,4 @@
+import { createBalance } from './run.js';
 import { createJourney, stamps } from './journey.js';
 import { preferences } from './preferences.js';
 import { createBasecamp } from '../ui/basecamp.js';
@@ -58,6 +59,7 @@ export function play({
   const driving = createDriving(vehicle, contacts.tires, sample, collision);
   const { park, carSpot, onCar, reset: resetCar } = driving;
   const walkable = (x, z) => !onCar(x, z, WALK_RADIUS) && !obstacle(x, z, WALK_RADIUS);
+  const balance = createBalance();
   const chase = createChaseCamera(camera, car, sample, collision);
   const targetAction = createTargeting(doors, blockedAt, onCar);
   const hud = createPlayerHud(go);
@@ -97,6 +99,7 @@ export function play({
   let enabled = false,
     mode = 'walk',
     pace = 0,
+    runOffset = 0,
     heading = PI,
     yaw = PI,
     tilt = 0.196,
@@ -109,7 +112,7 @@ export function play({
     turnDelay = 0;
   let oldView = 0,
     stageYaw = 0;
-  const pad = { x: 0, z: 0 },
+  const pad = { x: 0, z: 0, run: false },
     stick = $('stick'),
     nub = $('nub');
   let first = false,
@@ -320,6 +323,7 @@ export function play({
     if (!seat) parkLevel = path.mark.parkLevel;
     oldView = yaw;
     stageYaw = path.mark.yaw;
+    balance.reset();
     approachPath = path;
     mode = 'approach';
     turnDelay = amount = 0;
@@ -432,9 +436,11 @@ export function play({
     nextShadow = 0;
     approachPath = null;
     phase = 0;
+    balance.reset();
     drift.set(0, 0, 0);
     swivel = 0;
     horizon = 1.185;
+    runOffset = 0;
     chase.reset(2.1);
     if (id === 'car') {
       const x = park.x + 2.07 * cos(driving.yaw),
@@ -473,6 +479,8 @@ export function play({
   function clear() {
     down.clear();
     pad.x = pad.z = 0;
+    pad.run = false;
+    stick.classList.remove('sprinting');
     nub.style.transform = '';
     drag.clear();
   }
@@ -521,6 +529,8 @@ export function play({
   }
 
   function frameCamera(dt, F) {
+    runOffset +=
+      ((mode === 'walk' ? 0.36 * smooth(1.75, 3.9, pace) : 0) - runOffset) * (1 - exp(-5.2 * dt));
     const drive = mode === 'drive',
       loading = mode === 'boarding' || mode === 'alight';
     vehicle.cockpit?.(first && (drive || (loading && amount > 0.51)), driving.steering, driving.speed);
@@ -538,7 +548,16 @@ export function play({
       eyesState.F = F;
       face = eyes.render(dt, eyesState);
     } else {
-      human.visible = chase.render(dt, mode, human.position, restSeat, yaw, tilt, distance, horizon);
+      human.visible = chase.render(
+        dt,
+        mode,
+        human.position,
+        restSeat,
+        yaw,
+        tilt,
+        distance + runOffset,
+        horizon
+      );
     }
   }
   let ch = 0,
@@ -590,7 +609,7 @@ export function play({
   function walkInput(dt, fw, turn, side) {
     yaw += turn * dt * 1.895;
     const k = hypot(fw, side),
-      rate = (down.has('shift') ? 3.989 : 1.556) / max(1, k);
+      rate = (down.has('shift') || pad.run ? 3.989 : 1.556) / max(1, k);
     proposed.set((sin(yaw) * fw + cos(yaw) * side) * rate, 0, (cos(yaw) * fw - sin(yaw) * side) * rate);
     drift.lerp(proposed, 1 - exp(-(k > 0.01 ? 7.8 : 12.5) * dt));
     if (drift.length() < 0.024) drift.set(0, 0, 0);
@@ -628,15 +647,7 @@ export function play({
     ch = cos(heading);
     sh = sin(heading);
     const F = walk(clock, pace, phase, swivel, yAt);
-    if (first && mode === 'walk' && pace > 0.08 && travel.lengthSq() > 1e-9) {
-      const fwd = (travel.x * sh + travel.z * ch) / travel.length();
-      const lat = (travel.x * ch - travel.z * sh) / travel.length();
-      for (const f of F.feet) {
-        f[0] += clamp(f[2] * lat, -0.109, 0.109);
-        f[2] *= fwd;
-        f[3] *= fwd;
-      }
-    }
+    if (mode === 'walk') balance.pose(F, dt, phase, pace, player, heading, swivel, yAt, travel, first);
     // Pivot in short alternating steps. The planted boot counter-rotates
     // around its contact while the free boot turns ahead of the pelvis.
     const pivot = clamp(abs(swivel) * 1.79) * (1 - smooth(0.28, 1.075, pace));
@@ -660,7 +671,7 @@ export function play({
     }
     human.quaternion.setFromAxisAngle(up, heading);
     human.position.copy(player);
-    horizon += (1.214 - horizon) * (1 - exp(-7 * dt));
+    horizon += (1.214 - 0.15 * runOffset - horizon) * (1 - exp(-7 * dt));
     return F;
   }
   function vehiclePose(dt, fw, turn, side) {
@@ -888,6 +899,8 @@ export function play({
       x = e.clientX - b.left - b.width / 2,
       z = e.clientY - b.top - b.height / 2,
       D = max(31, hypot(x, z));
+    pad.run = hypot(x, z) >= (pad.run ? 39 : 46);
+    stick.classList.toggle('sprinting', pad.run && mode === 'walk');
     pad.x = -x / D;
     pad.z = -z / D;
     nub.style.transform = 'translate(' + -pad.x * 31 + 'px,' + -pad.z * 31 + 'px)';
@@ -902,6 +915,8 @@ export function play({
   };
   stick.onlostpointercapture = () => {
     pad.x = pad.z = 0;
+    pad.run = false;
+    stick.classList.remove('sprinting');
     nub.style.transform = '';
   };
   $('brake').onpointerdown = (e) => {

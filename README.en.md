@@ -39,7 +39,7 @@ Press `M` for the villa map. Click a room or choose a destination from 快速移
 
 | Activity | Controls |
 | --- | --- |
-| Walk | Use `W A S D` to move and hold `Shift` to run. Drag to look around. In third person, scroll to change the camera distance. |
+| Walk | Use `W A S D` to move and hold `Shift` to run. On touch screens, push the left stick to the outer edge to run. Drag to look around. In third person, scroll to change the camera distance. |
 | Interact | Press `E` or `F` near a door, seat, bed or car. Interact again to stand up or get out. |
 | Drive | Use `W` to drive forward, `S` to reverse and `A D` to steer. Hold `Space` to brake. Leave room on the driver's side and press `E` when stopped to get out. |
 | Change view | Press `V` to switch between first and third person, including the driver's view. Press `H` to hide or restore the interface. |

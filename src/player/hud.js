@@ -195,6 +195,7 @@ export function createPlayerHud(go) {
       place.innerText = name;
       verb.innerText = title;
       call.classList.toggle('ready', !!choice);
+      call.hidden = !choice && !waiting;
       call.disabled = waiting;
       key.hidden = waiting;
       key.textContent = moving ? '空格' : 'E';

@@ -1091,3 +1091,18 @@ body.airborne:has(#journey-flash:not([hidden])) #f-coach {
     padding: 3px 7px;
   }
 }
+
+#stick.sprinting {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px #efc97833;
+}
+#stick.sprinting::after {
+  content: '奔跑';
+  position: absolute;
+  top: -29px;
+  padding: 2px 8px;
+  background: #12251ecf;
+  color: #ffe1a6;
+  font-size: 12px;
+  border-radius: 4px;
+}

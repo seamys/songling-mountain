@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { bootHeight } from './run.js';
 import { smooth } from '../world/land.js';
 
 // One radial mask for all contact shadows, individual opacity per contact.
@@ -65,10 +66,16 @@ export function createContacts(scene, actor, ground) {
         continue;
       }
       const f = F.feet[j];
-      toe
-        .set(f[0], f[1], f[2] + 0.049)
-        .applyQuaternion(human.quaternion)
-        .add(human.position);
+      if (F.run) {
+        const boot = actor.B[j === 0 ? 'foot.L' : 'foot.R'];
+        // Follow the skinned boot in toe-off and recovery, not its IK hint.
+        toe
+          .set(0, 0, 0.06 + 0.066 * Math.sin(f[3]))
+          .applyQuaternion(boot.quaternion)
+          .add(boot.position);
+        toe.y = boot.position.y - bootHeight(f[3]) + 0.089;
+      } else toe.set(f[0], f[1], f[2] + 0.049);
+      toe.applyQuaternion(human.quaternion).add(human.position);
       const h = ground(toe.x, toe.z);
       k.position.set(toe.x, h + 0.032, toe.z);
       k.rotation.y = heading;
