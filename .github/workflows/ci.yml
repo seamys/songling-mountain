@@ -1,4 +1,5 @@
-name: Check game
+name: Check and publish game
+
 on:
   push:
     branches: [main]
@@ -8,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# A manual browser test must never cancel a production release. Re-running
+# an old commit must not cancel a newer release either.
 concurrency:
-  group: game-${{ github.ref }}
+  group: game-${{ github.event_name }}-${{ github.ref }}-${{ github.run_attempt }}
   cancel-in-progress: true
 
 jobs:
@@ -17,17 +20,113 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run check
-      - name: Ensure both entry points were produced
-        run: test -s dist/index.html && test -s offline/index.html && test -s dist/game.js
+      - name: Lint, check formatting, run tests and build both editions
+        env:
+          SONGLING_REVISION: ${{ github.sha }}
+        run: npm run check
+      - name: Preserve the verified site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'seamys/songling-mountain'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-${{ github.sha }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 1
+          overwrite: true
+
+  deploy:
+    name: Publish to songling-play
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'seamys/songling-mountain'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pages-production
+      url: https://seamys.github.io/songling-play/
+    concurrency:
+      group: songling-play-publisher
+      cancel-in-progress: false
+    steps:
+      # The deployment runner never checks out or executes game source.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-${{ github.sha }}
+          path: dist
+      - name: Prepare a fast-forward commit containing only the tested build
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/.nojekyll
+          test -s dist/game.js
+          grep -Fq "<meta name=\"songling-revision\" content=\"$GITHUB_SHA\">" dist/index.html
+          git clone --quiet --depth=1 --branch main --no-checkout https://github.com/seamys/songling-play.git publish
+          # Start with an empty worktree so files retired by the build vanish.
+          # Stop if the target ever acquires hand-maintained files.
+          git -C publish ls-tree -r --name-only HEAD > "$RUNNER_TEMP/previous-files"
+          if grep -Ev '^(index\.html|game\.js|\.nojekyll|assets/.*)$' "$RUNNER_TEMP/previous-files"; then
+            echo "::error::The Pages repository contains files outside the managed site."
+            exit 1
+          fi
+          cp -a dist/. publish/
+          git -C publish add --all
+          if ! git -C publish diff --cached --quiet; then
+            git -C publish -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Publish $GITHUB_REPOSITORY@$GITHUB_SHA"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          latest=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping superseded release $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Push the release with the site repository's dedicated key
+        if: steps.prepare.outputs.current == 'true' && steps.prepare.outputs.changed == 'true'
+        shell: bash
+        env:
+          PAGES_KEY: ${{ secrets.SONGLING_PAGES_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_KEY"
+          eval "$(ssh-agent -s)" >/dev/null
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "$PAGES_KEY" | ssh-add - >/dev/null
+          unset PAGES_KEY
+          # GitHub's published Ed25519 host key. Do not trust a live key scan.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/github-host"
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/github-host -o ConnectTimeout=20"
+          git -C publish push git@github.com:seamys/songling-play.git HEAD:refs/heads/main
+      - name: Wait for the production HTML and game bundle
+        if: steps.prepare.outputs.current == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          site='https://seamys.github.io/songling-play/'
+          version=$(sha256sum dist/game.js | cut -c1-16)
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 12 "${site}?release=${GITHUB_SHA}&attempt=${attempt}" -o "$RUNNER_TEMP/live.html" &&
+               cmp -s dist/index.html "$RUNNER_TEMP/live.html" &&
+               curl -fsS --max-time 40 "${site}game.js?v=${version}" -o "$RUNNER_TEMP/live.js" &&
+               cmp -s dist/game.js "$RUNNER_TEMP/live.js"; then
+              echo "Live at [$site]($site) · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "::error::GitHub Pages did not serve the expected release in time."
+          exit 1
 
   browser:
     if: github.event_name == 'workflow_dispatch'
@@ -35,10 +134,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: npm

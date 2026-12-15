@@ -90,7 +90,7 @@ Node.js 用于开发和构建，浏览器运行游戏时无需后端服务。常
 | `npm test` | 使用 Node 内置测试运行器验证地形、人物、碰撞、竞速、校准和渲染逻辑 |
 | `npm run lint` | 执行 ESLint |
 | `npm run format:check` / `npm run format` | 检查格式 / 用 Prettier 改写源文件 |
-| `npm run check` | 依次检查代码、格式、单元测试并构建 |
+| `npm run check` | 检查代码和格式，执行单元测试，构建并校验发布文件 |
 | `npm run test:e2e` | 用 Playwright 检查网页子路径和离线版的加载与交互 |
 | `npm run bench` | 测量启动和典型场景帧时间，追加 `-- --startup` 可只测启动 |
 | `npm run bake` | 重新烘焙环境反射并写入 `assets/reflections/`，之后需再次构建 |
@@ -118,7 +118,9 @@ Node.js 用于开发和构建，浏览器运行游戏时无需后端服务。常
 
 [完整工程](https://github.com/seamys/songling-mountain)和 [GitHub Pages 发布仓库](https://github.com/seamys/songling-play)均为公开仓库。前者包含源码、素材、测试和文档，后者只托管 [在线游戏](https://seamys.github.io/songling-play/) 的静态文件。
 
-在源码仓库中，GitHub Actions 会在推送到 `main` 和提交拉取请求时运行检查、测试和构建。手动运行工作流还会启动 Chromium 检查玩法。发布时将 `dist/` 的内容放在发布仓库 `main` 分支的根目录下，保留 `.nojekyll`、`index.html`、`game.js` 和完整的 `assets/`。仅更新源码仓库不会更改线上游戏。
+每次推送到源码仓库的 `main` 后，[GitHub Actions](https://github.com/seamys/songling-mountain/actions/workflows/ci.yml) 会运行 `npm run check`。代码和格式检查、单元测试、构建及文件校验全部通过后，工作流会把同一份 `dist/` 发布到 `seamys/songling-play` 的 `main`，再从线上核对首页和游戏脚本。测试失败时保留上一版。
+
+拉取请求只运行检查。手动触发工作流还会运行 Chromium 端到端测试，两者都不会发布。部署密钥、重新发布与故障排查见[部署说明（英文）](docs/deployment.md)。
 
 游戏无需在线账号。赛道最佳成绩、遥控器配置和部分显示偏好保存在浏览器本地。清除站点数据会移除这些设置，离线页和网页之间也不会自动同步。碰撞使用简化几何，公路木护栏按高度参与碰撞，部分装饰、码头和室内小物只用于展示。
 

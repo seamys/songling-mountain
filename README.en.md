@@ -129,9 +129,11 @@ Web Workers generate terrain rows in parallel, with a main-thread fallback. Rend
 
 ## Publishing and assets
 
-The public [source repository](https://github.com/seamys/songling-mountain) and the [GitHub Pages repository](https://github.com/seamys/songling-play) are separate. The Pages repository contains only the contents of `dist/`. The source repository's GitHub Actions workflow runs checks, tests and builds. A manual workflow run also checks gameplay in Chromium. Deployment is manual.
+The public [source repository](https://github.com/seamys/songling-mountain) and the [GitHub Pages repository](https://github.com/seamys/songling-play) are separate. The Pages repository contains only the contents of `dist/`.
 
-To publish the static build, copy the contents of `dist/` to the site root, including `.nojekyll`, `game.js` and the entire `assets/` directory. Relative URLs support hosting under a project subpath. The game needs no application backend.
+Every push to `main` in the source repository starts [GitHub Actions](https://github.com/seamys/songling-mountain/actions/workflows/ci.yml). After lint, formatting checks, unit tests, both builds and the file integrity check pass, the workflow publishes the verified `dist/` to `seamys/songling-play` and compares the live HTML and game script with the build. Failed checks leave the previous game online.
+
+Pull requests run checks only. Manual runs also exercise the game in Chromium. Neither publishes a release. See [Deployment](docs/deployment.md) for access controls, retries and troubleshooting.
 
 The browser stores personal best times, transmitter profiles and some display preferences locally. Clearing site data removes those settings. The offline file and the hosted game keep separate records.
 

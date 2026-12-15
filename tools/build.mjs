@@ -78,7 +78,12 @@ function render(manifest, entry) {
 }
 if (!baking)
   for (let i = 0; i < 6; i++) assert(web['reflections/view-' + i + '.webp'], 'Run npm run bake first');
-const online = render(web, '<script defer src="./game.js?v=' + hash(code) + '"></script>');
+const revision = process.env.SONGLING_REVISION;
+if (revision) assert(/^[0-9a-f]{40}$/.test(revision), 'Invalid source revision');
+const entry = render(web, '<script defer src="./game.js?v=' + hash(code) + '"></script>');
+const online = revision
+  ? entry.replace('</head>', '<meta name="songling-revision" content="' + revision + '"></head>')
+  : entry;
 const standalone = render(
   inline,
   '<script>' + code.replaceAll(/<\/script/gi, '<\\/script') + '</script>'
