@@ -1,4 +1,5 @@
 import { courses } from './gates.js';
+import { defaults, normalizeProfile } from './profile.js';
 
 // One simulation clock for the stopwatch, notices and start tones. The flight
 // adapter supplies controls and plays the cue returned by each step. Pausing,
@@ -12,6 +13,8 @@ export class Race {
   elapsed = 0;
   count = 0;
   mah = 0;
+  #capacity = defaults.capacity;
+  #currentScale = 1;
   #lastTone = -1;
   #notice = '';
   #noticeLeft = 0;
@@ -28,6 +31,15 @@ export class Race {
     this.#before = model.position.clone();
     this.#stored = stored;
     this.#persist = persist;
+  }
+
+  configure(value) {
+    const { size, cells, capacity } = normalizeProfile(value);
+    this.#capacity = capacity;
+    // Simulate increased power demand on larger frames, the modest mass
+    // penalty of a larger pack and lower current at higher pack voltage.
+    const load = (size / defaults.size) ** 1.5 * (capacity / defaults.capacity) ** 0.15;
+    this.#currentScale = load * (defaults.cells / cells);
   }
 
   get flying() {
@@ -133,7 +145,8 @@ export class Race {
     this.#before.copy(model.position);
     this.crash = model.step(dt, input, this.#rc);
     this.elapsed += dt;
-    this.mah += ((1.15 + 34 * input.throttle ** 2) * dt) / 3.6;
+    const amps = (1.15 + 34 * input.throttle ** 2) * this.#currentScale;
+    this.mah = Math.min(this.#capacity, this.mah + (amps * dt) / 3.6);
     // Contact with the world takes precedence over a gate in the same frame.
     if (this.crash) {
       this.phase = 'crashed';

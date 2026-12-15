@@ -290,7 +290,18 @@ body.airborne.pal #view {
   width: min(100vw, 133.33333dvh);
   height: min(75vw, 100dvh);
 }
-@media (max-width: 760px) {
+#bind-radio kbd {
+  font:
+    12px Consolas,
+    monospace;
+  border: 1px solid #a4bfac55;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+@media (max-width: 920px) {
+  #bind-radio kbd {
+    display: none;
+  }
   #flight header {
     flex-wrap: wrap;
   }

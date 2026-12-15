@@ -1,4 +1,4 @@
-// USB joystick input for the simulator. Values are read only from Gamepad.axes.
+// Flight sticks use Gamepad.axes. Unused axes and buttons are available for bindings.
 // Axis numbers in the UI begin at 1. No order or direction is trusted until
 // the player verifies the preview and saves a profile.
 import {
@@ -290,7 +290,7 @@ export function createRadio() {
       buildRows(n);
     }
     const enough = n >= 4;
-    set(ui.link, pad ? n + ' 轴在线' : '未连接');
+    set(ui.link, pad ? n + ' 轴 · ' + (pad.buttons?.length ?? 0) + ' 键' : '未连接');
     ui.link.classList.toggle('is-live', !!pad);
     set(
       ui.state,
@@ -374,6 +374,15 @@ export function createRadio() {
     poll,
     open,
     close,
+    get device() {
+      return pad;
+    },
+    get identity() {
+      return active;
+    },
+    get calibration() {
+      return profile;
+    },
     get configuring() {
       return !!panel;
     }

@@ -1,3 +1,7 @@
+import { findAircraft } from './aircraft.js';
+import { createBindings } from './bindings.js';
+import { createSettings } from './settings.js';
+import { normalizeProfile, packVoltage } from './profile.js';
 import { createRadio } from './radio.js';
 import { quad, pads } from './quad.js';
 import { createCourse, courses } from './gates.js';
@@ -5,7 +9,7 @@ import { Race } from './race.js';
 import { makeOSD, two, raceTime } from './osd.js';
 import { clamp, smooth } from '../world/land.js';
 
-const { abs, round, max, sin, exp } = Math;
+const { abs, round, sin, exp } = Math;
 const labels = ['清晰图传', '模拟图传', '强干扰'];
 const notices = { go: 'GO!', gate: 'GATE +1', miss: 'MISSED' };
 const put = (node, s) => {
@@ -21,7 +25,10 @@ function stored(key, fallback) {
 function persist(key, value) {
   try {
     localStorage.setItem('songling.fpv.' + key, String(value));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, car, leave }) {
   const model = quad(sample, nearTrees, car),
@@ -29,6 +36,16 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     course = createCourse(scene);
   const race = new Race({ model, course, stored, persist });
   const osd = makeOSD();
+  const profileKey = 'profile.v1';
+  let profile;
+  try {
+    profile = normalizeProfile(JSON.parse(stored(profileKey, 'null')));
+  } catch {
+    profile = normalizeProfile();
+  }
+  model.configure(profile);
+  race.configure(profile);
+  let panel;
   let nextDisplay = 0;
   const video = {
     revision: 0,
@@ -45,10 +62,12 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
    <header>
      <div class="id"><i></i> FPV <small id="flight-time"></small></div>
      <nav aria-label="飞行设置">
+       <button id="configure" title="P 机体设置" aria-keyshortcuts="P" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M1 5H6M10 5H19M1 14H11M15 14H19"/><circle cx="8" cy="5" r="2.3"/><circle cx="13" cy="14" r="2.3"/></svg>机体设置 <kbd>P</kbd></button>
        <button id="aspect" title="F 切换画幅"></button>
        <button id="picture" title="B 图传效果"></button>
        <button id="style" title="T 切换自稳与 Acro"></button>
        <button id="device" title="J 遥控器校准">遥控器</button>
+       <button id="bind-radio" title="K 遥控器按键" aria-keyshortcuts="K" aria-haspopup="dialog">按键 <kbd>K</kbd></button>
        <button id="back" title="Esc 返回人物">退出飞行</button>
      </nav>
    </header>
@@ -99,6 +118,23 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     config = false,
     minimal = 0,
     staticBurst = 0;
+  const bindings = createBindings({
+    stored,
+    persist,
+    finish(notice) {
+      hud.classList.remove('tuning');
+      instructions = notice;
+      clear();
+      canvas.focus();
+    }
+  });
+  function openBindings() {
+    if (panel?.active || radio.configuring || bindings.active) return;
+    pause();
+    hud.classList.add('tuning');
+    model.render(camera);
+    bindings.open();
+  }
   function stopFeedback(why = '') {
     clear();
     audio.rotors(0, false);
@@ -144,6 +180,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     canvas.focus();
   }
   function enter() {
+    bindings.reset();
     active = true;
     hud.hidden = false;
     document.body.classList.add('airborne');
@@ -171,9 +208,46 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
   }
   function setup() {
     pause();
+    bindings.reset();
     model.render(camera);
     radio.open();
     config = true;
+  }
+  function openSettings() {
+    if (panel?.active || radio.configuring || bindings.active) return;
+    pause();
+    hud.classList.add('tuning');
+    video.osd = null;
+    panel ??= createSettings({
+      preview: (draft) => model.configure(draft),
+      finish: (value, save, hardware, extras) => {
+        hud.classList.remove('tuning');
+        video.osd = osd.canvas;
+        nextDisplay = 0;
+        profile = value;
+        model.configure(profile);
+        if (hardware) race.configure(profile);
+        if (save && extras.pal !== pal) switchSize();
+        if (save && extras.level !== race.level) {
+          select(extras.level);
+          if (extras.level < 0 && model.pad !== extras.pad) reset(extras.pad);
+        } else if (hardware || (save && extras.pad !== model.pad)) reset(extras.pad);
+        if (save) {
+          instructions = persist(profileKey, JSON.stringify(profile))
+            ? '已保存 · ' +
+              profile.size +
+              ' 英寸 · ' +
+              profile.cells +
+              'S · ' +
+              profile.capacity +
+              ' mAh'
+            : '设置已应用，浏览器未允许本地保存';
+        }
+        clear();
+        canvas.focus();
+      }
+    });
+    panel.open(profile, race.elapsed > 0 || race.count > 0, { pal, level: race.level, pad: model.pad });
   }
   function switchMode() {
     pause();
@@ -262,7 +336,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     );
     video.noise = clamp(stress + (video.mode === 2 ? 0.28 : 0));
     const signal = clamp(100 - 62 * stress + sin(video.time * 3), 18, 100);
-    const voltage = max(19.8, 25.2 - (4.5 * mah) / 1400 - (flying ? 1.47 * throttle : 0));
+    const voltage = packVoltage(profile, mah, flying ? throttle : 0);
     const hint =
       track && track.behind
         ? 'TURN BACK'
@@ -286,6 +360,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
         signal,
         mah,
         voltage,
+        cells: profile.cells,
         throttle,
         hint,
         minimal
@@ -306,8 +381,50 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     if (!msg && level < 0) msg = '选择起飞点，或连接 USB 遥控器后拨杆';
     put(message, msg);
     message.hidden = !msg;
-    const help = rc ? 'J 校准　T 切模式' : 'W/S 俯仰　A/D 横滚　Q/E 偏航　Shift/C 升降';
-    put(el('f-help'), help + '　滚轮仰角 ' + tilt + '°　空格暂停　H 实飞 / 导航 / 关闭');
+    const aircraft = findAircraft(profile.aircraft);
+    const help = rc
+      ? (bindings.summary || 'J 校准') + '　K 按键'
+      : 'W/S 俯仰　A/D 横滚　Q/E 偏航　Shift/C 升降';
+    put(
+      el('f-help'),
+      (aircraft ? aircraft.brand + ' ' + aircraft.name + '  ' : '') +
+        profile.size +
+        '″ / ' +
+        profile.cells +
+        'S / ' +
+        profile.capacity +
+        ' mAh　·　' +
+        help +
+        '　滚轮仰角 ' +
+        tilt +
+        '°　P 设置　空格暂停　H 仪表'
+    );
+  }
+  function adjustTilt(delta) {
+    profile = { ...profile, tilt: model.adjust(delta) };
+    persist(profileKey, JSON.stringify(profile));
+  }
+  function remote(id, position) {
+    if (panel?.active) return panel.command(id);
+    if (id === 'arm') {
+      if (position === null || (position === 1) !== race.flying) toggle();
+    } else if (id === 'mode') {
+      const angle = position === null ? !model.angle : position < 0;
+      if (model.angle !== angle) model.level();
+    } else if (id === 'settings') openSettings();
+    else if (id === 'reset') reset();
+    else if (id === 'course' && !race.flying)
+      select(race.level === courses.length - 1 ? -1 : race.level + 1);
+    else if (id === 'pad' && !race.flying && race.level < 0) reset((model.pad + 1) % pads.length);
+    else if (id === 'aspect') {
+      const next = position === null ? !pal : position > 0;
+      if (pal !== next) switchSize();
+    } else if (id === 'up' || id === 'down') adjustTilt(id === 'up' ? 2 : -2);
+    else if (id === 'osd') minimal = position === null ? (minimal + 1) % 3 : position + 1;
+    else if (id === 'video') {
+      if (position === null) signalMode();
+      else video.mode = position + 1;
+    }
   }
   function frame(dt) {
     if (!active) return;
@@ -326,6 +443,15 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     }
     refreshDevice(s);
     wasPanel = false;
+    const enabled = rc && s.ready && !document.hidden && document.hasFocus();
+    bindings.step(radio, enabled, !!panel?.active, remote);
+    if (bindings.active) return;
+    if (panel?.active) {
+      panel.control(enabled ? s : null, performance.now(), bindings.menuHint);
+      const info = model.render(camera);
+      put(el('uptilt'), info.tilt + '°');
+      return;
+    }
     if (race.flying) {
       const input = rc ? s : keyboardInput();
       const cue = race.step(dt, input);
@@ -340,6 +466,7 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     display(model.render(camera), s);
   }
   function key(e, k) {
+    if (panel?.active || bindings.active) return;
     if (k === 'escape' && radio.configuring) {
       radio.close();
       config = false;
@@ -358,12 +485,16 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
       else if (k === 'f') switchSize();
       else if (k === 'h' && race.flying) minimal = (minimal + 1) % 3;
       else if (k === 'j') setup();
+      else if (k === 'p') openSettings();
+      else if (k === 'k') openBindings();
       else if (!race.flying && /^[0-3]$/.test(k)) select(+k - 1);
     }
     if (race.flying) keys.add(k);
   }
   buttons.forEach((b, i) => (b.onclick = () => reset(i)));
   levels.forEach((b) => (b.onclick = () => select(Number(b.dataset.race))));
+  el('bind-radio').onclick = openBindings;
+  el('configure').onclick = openSettings;
   device.onclick = setup;
   el('style').onclick = switchMode;
   el('picture').onclick = signalMode;
@@ -380,11 +511,14 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
       canvas.focus();
     }
   };
-  window.addEventListener('blur', () => {
+  function loseFocus() {
+    bindings.reset();
+    if (panel?.active) panel.control(null, performance.now());
     if (race.flying) pause('已暂停');
-  });
+  }
+  window.addEventListener('blur', loseFocus);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && race.flying) pause('已暂停');
+    if (document.hidden) loseFocus();
   });
   return {
     get active() {
@@ -396,10 +530,12 @@ export function createFlight({ scene, canvas, camera, audio, sample, nearTrees, 
     enter,
     frame,
     setup,
+    openSettings,
+    openBindings,
     key,
     up: (k) => keys.delete(k),
     wheel: (d) => {
-      if (!radio.configuring) model.adjust(d > 0 ? -2 : 2);
+      if (!radio.configuring && !panel?.active && !bindings.active) adjustTilt(d > 0 ? -2 : 2);
     }
   };
 }

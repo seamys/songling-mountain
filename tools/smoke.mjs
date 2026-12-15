@@ -1,4 +1,5 @@
 import { launch, collectErrors } from './browser.mjs';
+import { checkRadio } from './check-radio.mjs';
 import { preview } from './preview.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -8,6 +9,49 @@ const out = 'artifacts';
 await mkdir(out, { recursive: true });
 const browser = await launch();
 const server = await preview();
+async function checkQuadProfile(page, wait) {
+  const panel = page.locator('dialog#quad-config[open]');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('songling.fpv.profile.v1')));
+  const defaults = { size: 5, cells: 6, capacity: 1400, tilt: 6, fov: 83, rate: 534, expo: 42 };
+
+  await page.click('#configure');
+  await panel.locator('button[data-key="size"][data-value="7"]').click();
+  await panel.locator('button[data-key="cells"][data-value="8"]').click();
+  await panel.locator('#tune-capacity').fill('2800');
+  await panel.locator('#tune-tilt').fill('25');
+  await panel.locator('#tune-fov').fill('100');
+  await panel.locator('#tune-save').click();
+  await panel.waitFor({ state: 'hidden' });
+  await wait('#uptilt', '25°');
+  const custom = { ...defaults, size: 7, cells: 8, capacity: 2800, tilt: 25, fov: 100 };
+  assert.deepEqual(await saved(), custom);
+
+  await page.keyboard.press('p');
+  assert.equal(await panel.locator('#tune-fov').inputValue(), '100');
+  await panel.locator('#tune-tilt').fill('12');
+  await page.keyboard.press('Escape');
+  await panel.waitFor({ state: 'hidden' });
+  await wait('#uptilt', '25°');
+  assert.deepEqual(await saved(), custom);
+
+  await page.click('#configure');
+  await panel.locator('#tune-brand').selectOption('iFlight');
+  await panel.locator('#tune-aircraft').selectOption('chimera7-eco');
+  await panel.locator('[data-key="pal"][data-value="true"]').click();
+  await panel.locator('[data-key="pad"][data-value="1"]').click();
+  await panel.locator('#tune-save').click();
+  await page.waitForSelector('body.pal [data-pad="1"][aria-pressed="true"]');
+  assert.equal((await saved()).aircraft, 'chimera7-eco');
+  await page.click('#configure');
+  await panel.locator('[data-key="level"][data-value="0"]').click();
+  await panel.locator('[data-key="pal"][data-value="false"]').click();
+  await panel.locator('#tune-default').click();
+  await panel.locator('#tune-save').click();
+  await panel.waitFor({ state: 'hidden' });
+  await wait('#uptilt', '6°');
+  assert.deepEqual(await saved(), defaults);
+}
+
 async function exercise(offline) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const name = offline ? 'offline' : 'pages';
@@ -100,6 +144,8 @@ async function exercise(offline) {
         await page.waitForFunction((v) => document.querySelector('#picture').textContent !== v, label);
       }
       assert.equal(pictures.size, 3);
+      await checkQuadProfile(page, wait);
+      console.log(name, 'aircraft settings saved, cancelled and reset');
       await press('Space');
       await wait('#flight-time', '00:01');
       await snap('lake');
@@ -107,8 +153,19 @@ async function exercise(offline) {
       await wait('#lap', '1/10');
       await page.keyboard.up('w');
       await snap('pass');
-      await press('Space');
-      console.log(name, 'video link and checkpoint OK');
+      await press('p');
+      await page.waitForSelector('dialog#quad-config[open]');
+      await page.waitForSelector('#flight:not(.running)', { state: 'attached' });
+      const pausedAt = await page.textContent('#flight-time');
+      assert.notEqual(pausedAt, '00:00');
+      // The timer displays whole seconds. Wait through one complete tick.
+      await page.waitForTimeout(1100);
+      await press('Escape');
+      await page.waitForSelector('dialog#quad-config[open]', { state: 'hidden' });
+      await page.waitForSelector('body.airborne #flight:not(.running) #configure:visible');
+      assert.equal(await page.textContent('#flight-time'), pausedAt);
+      assert.equal(await page.textContent('#lap'), '1/10');
+      console.log(name, 'video link, checkpoint and in-flight settings pause OK');
       for (const [level, count] of [
         [2, 12],
         [3, 15]
@@ -122,22 +179,8 @@ async function exercise(offline) {
       }
       await press('0');
       await page.waitForSelector('.pad-row:visible');
-      await page.evaluate(
-        () =>
-          (window.testPads = [
-            {
-              id: 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)',
-              connected: true,
-              index: 0,
-              mapping: '',
-              axes: [0.00537, 0.00049, -1, 0.00147, 0, 0, 0, 0],
-              buttons: []
-            }
-          ])
-      );
-      await wait('#source', 'Pocket');
-      await press('Space');
-      await page.waitForSelector('#flight.running');
+      await checkRadio(page);
+      console.log(name, 'Pocket switches, preset selection, cancel, learning and reconnect OK');
       await page.evaluate(() => (window.testPads = []));
       await page.waitForSelector('#flight:not(.running)');
       await wait('#source', '键盘');

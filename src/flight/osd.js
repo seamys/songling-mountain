@@ -1,5 +1,6 @@
 // Original bitmap alphabet and symbols. PAL OSD, 30 x 16 grid with 12 × 18 pixel glyphs,
 // with compact numeric readouts and a one-pixel black keyline.
+import { cellCount } from './profile.js';
 const bits = {
   0: [14, 17, 19, 21, 25, 17, 14],
   1: [4, 12, 4, 4, 4, 4, 14],
@@ -129,10 +130,10 @@ export function readouts(d, s) {
     if (s.course && !s.finish) center(4, 'GATE ' + two(s.course.passed + 1) + '/' + two(s.course.total));
     return rows;
   }
+  const cell = s.voltage / cellCount(s.cells);
   if (s.minimal !== 2) {
     const dbm = round(42 + (100 - s.signal) * 0.93);
     const quality = min(100, max(0, round(100 - max(0, dbm - 67) * 1.8)));
-    const cell = s.voltage / 6;
     add(1, 1, '|2:' + String(quality).padStart(3));
     add(1, 2, '-' + dbm + 'dBm');
     right(1, s.mode === 'ANGLE' ? 'ANGL' : 'ACRO');
@@ -154,7 +155,7 @@ export function readouts(d, s) {
   if (s.count > 0) center(5, String(Math.ceil(s.count)));
   else if (s.ready) center(5, 'THROTTLE LOW');
   else if (s.minimal !== 2) {
-    if (s.voltage / 6 < 3.5 && floor(d.elapsed * 3) % 2 === 0) center(10, 'LOW BATTERY');
+    if (cell < 3.5 && floor(d.elapsed * 3) % 2 === 0) center(10, 'LOW BATTERY');
     else if (s.notice === 'MISSED') center(10, 'MISSED');
     else if (s.hint) center(10, s.hint);
     else if (s.notice === 'GO!') center(5, 'GO');

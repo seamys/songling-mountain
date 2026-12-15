@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-**[Play online](https://seamys.github.io/songling-play/)** · [Open radio calibration](https://seamys.github.io/songling-play/#radio) · [Controls](#exploring-the-villa) · [Development](#development-and-verification)
+**[Play online](https://seamys.github.io/songling-play/)** · [Choose an aircraft](https://seamys.github.io/songling-play/#setup) · [Debug switches](https://seamys.github.io/songling-play/#bindings) · [Open radio calibration](https://seamys.github.io/songling-play/#radio) · [Controls](#exploring-the-villa) · [Development](#development-and-verification)
 
 Explore a mountain villa and the surrounding valley in this single-player Three.js game. Start by the fireplace, step into the studio, drive the winding road to Songxi Village, or fly a first-person view (FPV) drone over Mirror Lake and the observatory.
 
@@ -66,11 +66,20 @@ Fly through the highlighted gates in order, approaching each from the front. If 
 | `W S` / `A D` / `Q E` | Pitch forward or back / roll left or right / yaw left or right. |
 | `Shift` / `C` | Increase / decrease throttle. |
 | Mouse wheel | Adjust the camera's upward tilt. |
+| `P` / `K` | Open aircraft setup / inspect live radio input and assign switches. |
 | `T` | Pause and switch between ANGLE (self-leveling) and ACRO (angular rate control). |
 | `F` / `B` | Toggle 4:3 and widescreen / cycle through a clear feed, simulated analog video and heavy interference. |
 | `H` | While flying, cycle through flight instruments, navigation instruments and a hidden on-screen display (OSD). |
 | `J` | Open radio calibration. |
 | `Esc` / `G` | Press `Esc` to close calibration. With the panel closed, either key returns you to the character. |
+
+### Aircraft and battery selection
+
+Press `P` in [FPV mode](https://seamys.github.io/songling-play/#fpv) or [open setup](https://seamys.github.io/songling-play/#setup). Choose a brand and model from [11 presets](docs/aircraft.md) by GEPRC, iFlight, BETAFPV, Rotor Riot and SpeedyBee. The default custom setup is a 5-inch quad with a 6S 1400 mAh pack. Changing prop size or cell count switches the selected model to Custom.
+
+- Choose 3, 3.5, 5, 7, 7.5 or 10 inches, 3S, 4S, 6S or 8S, and 450–6000 mAh. Each model has its own response and drag. The game estimates battery consumption, voltage sag and low-voltage warnings. You can continue flying with an empty pack.
+- Preview camera tilt from −20° to 55° and vertical field of view from 65° to 115°. Adjust ACRO rates and stick expo independently. Handling, camera and power settings are simulator estimates.
+- Opening setup pauses flight. Press `Esc` to discard edits. Saving a different model, prop size, pack, course or launch pad resets the run. Camera, control and aspect changes preserve progress. The browser remembers your aircraft settings locally.
 
 ### RadioMaster Pocket
 
@@ -91,6 +100,22 @@ For a left-hand throttle setup, use the following mapping as a guide. Confirm th
 If the transmitter disconnects or a mapped axis becomes unavailable, flight pauses. Lower throttle before resuming after reconnection. If the offline page cannot detect the transmitter, try the local preview URL and check whether the browser allows the Gamepad API.
 
 The radio supplies control inputs. The game simulates battery consumption, voltage, signal strength and link quality.
+
+### Debugging switches in Chrome
+
+Press `K` in FPV mode or [open the switch monitor](https://seamys.github.io/songling-play/#bindings). Click in the page and move a switch to see the live axis values and button highlights. The defaults match the Pocket USB output tested for this game. A different transmitter configuration may use different channels.
+
+| Switch | USB input | In flight | In aircraft setup |
+| --- | --- | --- | --- |
+| SA | Axis 5 | Low pauses, high starts or resumes | Start disabled |
+| SB | Axis 6 | Low, middle and high select flight, navigation and hidden OSD | Move from middle to low or high for the previous or next row |
+| SC | Axis 7 | Low, middle and high select clear, analog and interference | Move from middle to low or high to decrease or increase |
+| SD | Axis 8 | Low selects ANGLE, high selects ACRO | Read on return to flight |
+| SE | Button 1 | Pause and open aircraft setup | Press again to save |
+
+Lower throttle before moving SA from low to high. Connecting or reconnecting with SA already high never starts flight. In setup you can also select with pitch, adjust with roll and hold full yaw for half a second to cancel (left) or save (right). SB and SC set the display and signal again when you leave setup.
+
+Select **学习** (Learn), move one switch and select **保存按键** (Save bindings). Enable **跟随** (Follow) to read switch positions or disable it to trigger once per activation. The four calibrated stick axes stay reserved. The browser saves bindings by device and axis layout.
 
 ## Development and verification
 

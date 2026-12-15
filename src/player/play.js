@@ -758,10 +758,13 @@ export function play({
     };
   if (!manualTick) {
     requestAnimationFrame(loop);
-    if (globalThis.location?.hash === '#radio')
+    const entry = globalThis.location?.hash;
+    if (['#fpv', '#radio', '#setup', '#bindings'].includes(entry))
       requestAnimationFrame(() => {
         fly();
-        flight.setup();
+        if (entry === '#radio') flight.setup();
+        else if (entry === '#setup') flight.openSettings();
+        else if (entry === '#bindings') flight.openBindings();
       });
   }
   return {

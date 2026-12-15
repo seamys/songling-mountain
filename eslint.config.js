@@ -25,7 +25,14 @@ export default [
     languageOptions: { globals: { ...globals.node } }
   },
   {
-    files: ['tools/measure.mjs', 'tools/smoke.mjs', 'tools/bake.mjs', 'tools/views.mjs', 'tests/*.js'],
+    files: [
+      'tools/measure.mjs',
+      'tools/smoke.mjs',
+      'tools/check-radio.mjs',
+      'tools/bake.mjs',
+      'tools/views.mjs',
+      'tests/*.js'
+    ],
     languageOptions: { globals: { ...globals.browser } }
   }
 ];

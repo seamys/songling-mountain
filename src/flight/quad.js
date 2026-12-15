@@ -2,6 +2,8 @@
 // Local forward is -Z. Simulation substeps keep rate control stable at low fps.
 import * as T from 'three';
 import { clamp, basin, waterY } from '../world/land.js';
+import { findAircraft } from './aircraft.js';
+import { defaults, normalizeProfile } from './profile.js';
 const { PI, abs, atan2, max, hypot, exp } = Math;
 const rad = PI / 180,
   V = () => new T.Vector3(),
@@ -32,8 +34,25 @@ export function quad(sample, nearTrees, car) {
     pad = 0,
     elapsed = 0,
     thrust = 0,
-    reason = '',
-    tilt = 6;
+    reason = '';
+  let tilt, fov, response, dragScale, linear, cubic, radioRate, keyboardRate;
+  function configure(value) {
+    const profile = normalizeProfile(value);
+    tilt = profile.tilt;
+    fov = profile.fov;
+    linear = (100 - profile.expo) / 100;
+    cubic = profile.expo / 100;
+    radioRate = profile.rate * rad;
+    // The binary keyboard input retains the original reduced full-stick rate.
+    keyboardRate = 164 * (profile.rate / defaults.rate) * rad;
+    // Larger frames take longer to change attitude and carry momentum
+    // further. Keep the hover point and maximum commanded rate independent.
+    const ratio = defaults.size / profile.size;
+    const preset = findAircraft(profile.aircraft);
+    response = ratio ** 0.72 * (preset?.response ?? 1);
+    dragScale = ratio ** 0.42 * (preset?.drag ?? 1);
+  }
+  configure(defaults);
   // Coarse exterior volumes include roof slopes. Use the same trunk grid as the pedestrian.
   function solid(x, y, z) {
     if (abs(x - 132) < 26 && abs(z + 2150) < 26 && hypot(x - 132, z + 2150, max(0, y - 434.2)) < 25.35)
@@ -85,7 +104,7 @@ export function quad(sample, nearTrees, car) {
     }
     rate.setScalar(0);
   }
-  const curve = (u) => 0.58 * u + 0.42 * u * u * u;
+  const curve = (u) => linear * u + cubic * u * u * u;
   function step(dt, s, rc) {
     const n = Math.ceil(dt * 160),
       h = dt / n;
@@ -94,7 +113,7 @@ export function quad(sample, nearTrees, car) {
       elapsed += h;
       if (angle) {
         yaw -= curve(s.yaw) * (rc ? 3.44 : 1.64) * h;
-        const k = 1 - exp(-h * 8.9),
+        const k = 1 - exp(-h * 8.9 * response),
           bank = rc ? 0.859 : 0.641;
         roll += (-bank * curve(s.roll) - roll) * k;
         pitch += (-bank * curve(s.pitch) - pitch) * k;
@@ -102,8 +121,8 @@ export function quad(sample, nearTrees, car) {
       } else {
         axis
           .set(-curve(s.pitch), -curve(s.yaw) * 0.667, -curve(s.roll))
-          .multiplyScalar((rc ? 534 : 164) * rad);
-        rate.lerp(axis, 1 - exp(-35 * h));
+          .multiplyScalar(rc ? radioRate : keyboardRate);
+        rate.lerp(axis, 1 - exp(-35 * h * response));
         const omega = rate.length();
         if (omega > 1e-5)
           q.multiply(dq.setFromAxisAngle(axis.copy(rate).normalize(), omega * h)).normalize();
@@ -121,10 +140,10 @@ export function quad(sample, nearTrees, car) {
       thrust = command;
       v.addScaledVector(lift, accel * h);
       v.y -= 9.81 * h;
-      const drag = exp(-h * ((angle && !rc ? 0.43 : 0.109) + v.length() * 0.012));
+      const drag = exp(-h * dragScale * ((angle && !rc ? 0.43 : 0.109) + v.length() * 0.012));
       v.x *= drag;
       v.z *= drag;
-      v.y *= exp(-h * (0.077 + abs(v.y) * 0.01));
+      v.y *= exp(-h * dragScale * (0.077 + abs(v.y) * 0.01));
       if (angle && !rc && s.pitch === 0 && s.roll === 0) {
         v.x *= exp(-h * 1.1);
         v.z *= exp(-h * 1.1);
@@ -159,7 +178,7 @@ export function quad(sample, nearTrees, car) {
     camera.position.copy(p);
     camera.quaternion.copy(q);
     camera.rotateX(tilt * rad);
-    camera.fov = clamp(83 + max(0, 1.38 - camera.aspect) * 24, 83, 111);
+    camera.fov = fov;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     dir.set(0, 0, -1).applyQuaternion(q);
@@ -183,6 +202,7 @@ export function quad(sample, nearTrees, car) {
   return {
     position: p,
     rotation: q,
+    configure,
     reset,
     step,
     level,
@@ -193,8 +213,12 @@ export function quad(sample, nearTrees, car) {
     get pad() {
       return pad;
     },
+    get tilt() {
+      return tilt;
+    },
     adjust: (n) => {
-      tilt = clamp(tilt + n, -20, 55);
+      if (Number.isFinite(n)) tilt = clamp(tilt + n, -20, 55);
+      return tilt;
     }
   };
 }

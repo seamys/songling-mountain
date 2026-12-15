@@ -20,7 +20,7 @@ const worker = await build({
   format: 'iife',
   legalComments: 'none'
 });
-const [result, template, style, gameStyle, license] = await Promise.all([
+const [result, template, style, settingsStyle, bindingStyle, gameStyle, license] = await Promise.all([
   build({
     entryPoints: ['src/main.js'],
     define: {
@@ -37,12 +37,16 @@ const [result, template, style, gameStyle, license] = await Promise.all([
   }),
   readFile('src/ui/template.html', 'utf8'),
   readFile('src/ui/flight.css', 'utf8'),
+  readFile('src/ui/settings.css', 'utf8'),
+  readFile('src/ui/binding.css', 'utf8'),
   readFile('src/ui/game.css', 'utf8'),
   readFile('node_modules/three/LICENSE', 'utf8')
 ]);
 const code = result.outputFiles[0].text;
 const base =
-  template.trim().replace('%%STYLES%%', () => gameStyle + '\n' + style) +
+  template
+    .trim()
+    .replace('%%STYLES%%', () => gameStyle + '\n' + style + '\n' + settingsStyle + '\n' + bindingStyle) +
   '\n<!--\nThree.js\n' +
   license +
   '\n-->\n';
